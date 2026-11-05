@@ -1,4 +1,8 @@
 # Speakly - Start Script (Windows PowerShell)
+param(
+    [switch]$SkipPronunciationModel
+)
+
 $ErrorActionPreference = "Stop"
 $ProjectRoot = $PSScriptRoot
 
@@ -57,6 +61,27 @@ if (-not (Test-Path $KokoroModel) -or -not (Test-Path $KokoroVoices)) {
     }
     if (-not (Test-Path $KokoroVoices)) {
         Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin" -OutFile $KokoroVoices
+    }
+}
+
+# Garantir modelo de pronúncia (lv-60 ONNX com fallback xlsr-53)
+$SkipPronunciation = $SkipPronunciationModel -or ($env:SPEAKLY_SKIP_PRONUNCIATION_MODEL -eq "1")
+if ($SkipPronunciation) {
+    Write-Host "[2/3] Modelo de pronúncia ignorado (-SkipPronunciationModel)." -ForegroundColor Yellow
+} else {
+    $PronunciationLv60 = Join-Path $ProjectRoot "backend\models\pronunciation\model.lv60.fp32.onnx"
+    $PronunciationFallback = Join-Path $ProjectRoot "backend\models\pronunciation\model.fp32.onnx"
+    $PronunciationVocab = Join-Path $ProjectRoot "backend\models\pronunciation\vocab.json"
+    if ((Test-Path $PronunciationLv60) -and (Test-Path $PronunciationVocab)) {
+        Write-Host "[2/3] Modelo de pronúncia OK." -ForegroundColor Green
+    } elseif ((Test-Path $PronunciationFallback) -and (Test-Path $PronunciationVocab)) {
+        Write-Host "[2/3] Modelo de pronúncia fallback OK." -ForegroundColor Green
+    } else {
+        Write-Host "[2/3] Preparando modelo de pronúncia (pode baixar ~1.2 GB)..." -ForegroundColor Yellow
+        & $VenvPython (Join-Path $ProjectRoot "backend\scripts\prepare_pronunciation_model.py")
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[2/3] Aviso: pronúncia fonética indisponível; a Camada 1 do Whisper continua ativa." -ForegroundColor Yellow
+        }
     }
 }
 

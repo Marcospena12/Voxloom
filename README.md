@@ -2,28 +2,45 @@
 
 Tutor de inglês por voz com interface minimalista e foco em conversação fluida e natural.
 
-## Arquitetura Atual (Marco 4)
+## Arquitetura Atual (Marco 5)
 
-O Speakly opera em arquitetura monorepo moderna, modular e 100% local:
+O Speakly é um monorepo local com frontend React e backend FastAPI.
 
-- **Frontend (`frontend/`):** React 19, TypeScript e Vite.
-  - **Conversa Hands-free Contínua:** Após a professora terminar de falar, o app volta a ouvir o aluno sozinho, sem necessidade de clicar no botão a cada turno.
-  - **Barge-in com Limiar Anti-eco:** O Silero VAD monitora a fala do aluno mesmo durante a reprodução da voz da professora. Ao detectar voz firme por mais de ~320-380ms, interrompe o áudio na hora, aborta a geração do LLM e capta a nova fala.
-  - **Histórico Consistente e Truncado:** Na interrupção por barge-in, o histórico da conversa grava apenas as frases que a professora realmente chegou a pronunciar (anotadas com `… [interrupted]`), mantendo o contexto do LLM consistente com o que o aluno ouviu.
-  - **Pré-síntese de Frases em Background:** Enquanto uma frase toca, a próxima já é enviada para sintetização no Kokoro, eliminando pausas entre frases.
-  - **Medidor de Latência (Debug):** Painel discreto que divide e exibe cada etapa:
-    $$\text{VAD End} \xrightarrow{\text{STT}} \text{Whisper End} \xrightarrow{\text{TTFT}} \text{1º Token} \xrightarrow{\text{Frase}} \text{1ª Frase} \xrightarrow{\text{TTS}} \text{1º Áudio Playback}$$
-    Mostra os tempos da última rodada e a média móvel das rodadas.
-  - **Captura Anti-eco:** `echoCancellation: true`, `noiseSuppression: true` e `autoGainControl: true` ativados no microfone.
-- **Backend (`backend/`):** Python (FastAPI + httpx + faster-whisper + kokoro-onnx + ctranslate2).
-  - **TTS Local com Kokoro v1.0:** Modelo oficial `kokoro-v1.0.onnx` + `voices-v1.0.bin` com warm-up automático na inicialização da API (elimina cold latency da 1ª frase).
-  - **Cache LRU de frases curtas:** Cumprimentos e frases curtas armazenadas em memória RAM para retorno instantâneo (< 5ms).
-  - **STT Local em GPU:** faster-whisper (`large-v3-turbo` ou `medium`) executando na GPU NVIDIA RTX 5060 Ti (CUDA 12.8 / cuDNN 9) em `float16`.
-  - **Fallback automático para CPU:** Em caso de ausência ou falha de GPU, utiliza modelo `small` com quantização `int8`.
-  - **Anti-alucinação:** Filtro VAD embutido (`vad_filter=True`), descarte de silêncio/ruído via `no_speech_prob` e idioma fixado em inglês.
-  - **Word Timestamps:** Retorno de timestamps de início/fim e probabilidade de confiança para cada palavra (base para treino de pronúncia).
-  - **Proxy LLM assíncrono:** Repasse de SSE streaming para Ollama, LM Studio ou OpenAI eliminando problemas de CORS.
-- **Scripts de inicialização:** `run.ps1` e `run.bat` para checagem de dependências, download automático de modelos Kokoro v1.0 e Silero VAD, e inicialização de backend e frontend em um clique.
+### Frontend (`frontend/`)
+
+- **Conversa Hands-free Contínua:** após a professora terminar de falar, o app volta a ouvir o aluno sozinho.
+- **Barge-in com Limiar Anti-eco:** o Silero VAD monitora a fala mesmo durante a reprodução da voz da professora. Ao detectar voz firme por ~320–380 ms, interrompe o áudio, aborta o LLM e capta a nova fala.
+- **Histórico Consistente e Truncado:** na interrupção por barge-in, o histórico grava apenas as frases que a professora realmente pronunciou.
+- **Pré-síntese de Frases:** enquanto uma frase toca, a próxima já é enviada para o Kokoro.
+- **Medidor de Latência (Debug):** separa VAD → STT → TTFT → primeira frase → primeiro áudio.
+- **Captura Anti-eco:** `echoCancellation`, `noiseSuppression` e `autoGainControl` ativados no microfone.
+- **Pronúncia em Duas Camadas:**
+  - **Camada 1 (Whisper):** palavras com baixa confiança ficam com sublinhado pontilhado discreto. O popover mostra IPA via eSpeak e permite ouvir a palavra isolada, sem interromper a professora.
+  - **Camada 2 (Fonemas):** a mesma gravação é avaliada de forma assíncrona pelo modelo acústico. Quando o resultado chega, ele substitui a Camada 1 naquelas palavras e mostra pontuação, IPA esperado/ouvido e dicas em português. Falhas são silenciosas: a Camada 1 continua funcionando.
+- **Aba Pronúncia:** frases curadas por foco (`TH`, `-ed`, `ship x sheep`, `H` inicial, `R` final, vogal epentética e geral). A professora fala via Kokoro, o aluno grava com VAD one-shot e recebe nota por palavra.
+- **Configurações:** liga/desliga o feedback, escolhe o modo (`phoneme` ou `whisper`), mostra o status do modelo e permite limpar a memória de erros.
+
+### Backend (`backend/`)
+
+- **TTS Local com Kokoro v1.0:** `kokoro-v1.0.onnx` + `voices-v1.0.bin`, com warm-up automático e cache LRU para frases curtas.
+- **STT Local em GPU:** faster-whisper (`large-v3-turbo` ou `medium`) em CUDA float16, com fallback para CPU `small` int8.
+- **Word Timestamps:** o STT retorna timestamps e `probability` por palavra, base da Camada 1.
+- **Anti-alucinação:** VAD embutido, descarte por `no_speech_prob` e idioma fixado em inglês.
+- **Proxy LLM assíncrono:** SSE streaming para Ollama, LM Studio ou OpenAI, sem CORS.
+- **Pronúncia Fonética (Camada 2):**
+  - Modelo escolhido: `facebook/wav2vec2-lv-60-espeak-cv-ft` (Apache-2.0), exportado para ONNX fp32.
+  - Execução em **ONNX Runtime CPU**, sem VRAM e sem conflito com Whisper/LLM. Benchmark local: ~488 ms por frase de 4,16 s (RTF 0,117); 0 MB de VRAM.
+  - Fallback público: `iwillsolvehardestproblem/wav2vec2-xlsr-53-espeak-cv-ft-onnx` (`model.fp32.onnx`).
+  - Fonemas esperados via eSpeak-ng; fonemas ouvidos via CTC; canonicalização de tokens multi-caractere e alinhamento de Levenshtein.
+  - Detecção de padrões: `th_voiceless`, `th_voiced`, `epenthetic_vowel`, `ed_ending`, `ship_sheep`, `h_initial` e `final_r`.
+  - Áudio máximo de 20 s; respostas de baixa confiança são descartadas para não gerar falso feedback.
+- **Memória de Pronúncia:** `backend/data/pronunciation_memory.json` (schema v1, escrita atômica) registra palavra, categoria, contagem, última ocorrência, média de score e exemplos. Base para o Marco 6.
+
+### Scripts
+
+- `run.ps1` / `run.bat`: preparam dependências, assets do Silero VAD, Kokoro e modelo de pronúncia, e sobem backend + frontend.
+- `backend/scripts/prepare_pronunciation_model.py`: exporta o lv-60 quando `torch`/`transformers` estão disponíveis; caso contrário, baixa o fallback xlsr-53.
+- `backend/scripts/benchmark_pronunciation.py`: mede latência, RTF, confiança e VRAM do modelo ONNX.
 
 ---
 
@@ -31,17 +48,40 @@ O Speakly opera em arquitetura monorepo moderna, modular e 100% local:
 
 ### Opção 1: Script de um clique (Recomendado)
 
-No PowerShell:
 ```powershell
 .\run.ps1
 ```
-Ou dê dois cliques no arquivo `run.bat`.
 
----
+Ou dê dois cliques em `run.bat`.
+
+Na primeira execução, o script baixa o Kokoro e tenta preparar o modelo de pronúncia. Se `torch`/`transformers` não estiverem instalados, ele baixa automaticamente o fallback xlsr-53 (~1,26 GB).
+
+Para usar o modelo lv-60 (melhor precisão em `-ed` e `R` final), instale as dependências de preparação e exporte uma vez:
+
+```powershell
+uv pip install -r backend\requirements-pronunciation.txt --python .venv\Scripts\python.exe
+.\.venv\Scripts\python.exe backend\scripts\prepare_pronunciation_model.py --force
+```
+
+Essas dependências são usadas **apenas na exportação**. O runtime usa `onnxruntime` CPU.
+
+Para iniciar sem o modelo fonético (mantendo apenas a Camada 1 do Whisper):
+
+```powershell
+.\run.ps1 -SkipPronunciationModel
+```
+
+ou:
+
+```powershell
+$env:SPEAKLY_SKIP_PRONUNCIATION_MODEL="1"
+.\run.ps1
+```
 
 ### Opção 2: Manual
 
 **1. Backend:**
+
 ```powershell
 uv venv .venv
 uv pip install -r backend\requirements.txt --python .venv\Scripts\python.exe
@@ -49,6 +89,7 @@ uv pip install -r backend\requirements.txt --python .venv\Scripts\python.exe
 ```
 
 **2. Frontend:**
+
 ```powershell
 cd frontend
 npm install
@@ -57,31 +98,83 @@ npm run dev
 
 ---
 
-## Testes e Validação de Código
+## API de Pronúncia
+
+- `GET /api/pronunciation/status` — disponibilidade, modelo, amostra, VRAM, memória.
+- `POST /api/pronunciation/phonemize` — `{ "text": "think car" }` → IPA por palavra.
+- `POST /api/pronunciation/assess` — multipart `file`, `target_text`, `source` (`conversation` | `practice`), `record`.
+- `GET /api/pronunciation/memory` — padrões registrados.
+- `DELETE /api/pronunciation/memory` — limpa a memória.
+- `GET /api/pronunciation/drills` — grupos e frases da aba Pronúncia.
+
+Exemplo de resposta de `/assess`:
+
+```json
+{
+  "layer": 2,
+  "reliable": true,
+  "overallScore": 75,
+  "words": [
+    {
+      "index": 1,
+      "word": "think",
+      "score": 75,
+      "expectedIpa": "θ ɪ ŋ k",
+      "heardIpa": "t ɪ ŋ k"
+    }
+  ],
+  "issues": [
+    {
+      "category": "th_voiceless",
+      "wordIndex": 1,
+      "word": "think",
+      "tip": "Língua entre os dentes e sopro: /θ/ em “think”, sem virar /t/ ou /s/.",
+      "severity": "high",
+      "score": 75
+    }
+  ]
+}
+```
+
+---
+
+## Testes e Validação
 
 ### Backend (pytest)
+
 ```powershell
 cd backend
-..\.venv\Scripts\pytest.exe
+..\.venv\Scripts\python.exe -m pytest
 ```
 
-### Frontend (vitest + build + lint)
+### Frontend (vitest + lint + build)
+
 ```powershell
 cd frontend
-npm test          # Executa testes unitários (parser, VAD, state machine, barge-in history)
-npm run lint      # Valida sintaxe com oxlint
-npm run build     # Valida compilação TypeScript e gera bundle Vite
+npm test
+npm run lint
+npm run build
 ```
+
+---
+
+## Limitações Conhecidas
+
+- O Whisper tende a normalizar a pronúncia; a Camada 1 é um indício, não uma avaliação precisa.
+- A Camada 2 é mais confiável no modo prática, onde o texto-alvo é conhecido. Na conversa, a referência é o transcript do Whisper.
+- O modelo multilíngue pode emitir fonemas de outros idiomas em áudios ambíguos; nesses casos a avaliação é descartada por baixa confiança.
+- O lv-60 é mais preciso que o xlsr-53 para `worked` e `car`, mas exige a exportação local opcional.
+- A memória atual é JSON local; o Marco 6 migra para SQLite/SRS.
 
 ---
 
 ## Roadmap
 
-- [x] **Marco 1:** Estrutura base Vite + React + TypeScript + Backend FastAPI (proxy LLM, scripts Windows, paridade total com o MVP).
-- [x] **Marco 2:** STT local com faster-whisper (`large-v3-turbo` em GPU float16 com fallback para CPU `small` em int8) + Silero VAD no frontend + silêncio adaptativo + Web Speech mantido com debounce.
-- [x] **Marco 3:** Kokoro TTS integrado localmente ao backend com seleção de vozes e velocidade, streaming por frase, cache LRU de memória e fallback suave para voz do navegador.
-- [x] **Marco 4:** Conversa natural: hands-free contínuo, barge-in com limiar anti-eco, histórico truncado consistente, pré-síntese de frases e medidor de latência TTFT.
-- [ ] **Marco 5:** Treino de pronúncia com destaque de confiança por palavra do Whisper.
+- [x] **Marco 1:** Estrutura base Vite + React + TypeScript + Backend FastAPI (proxy LLM, scripts Windows).
+- [x] **Marco 2:** STT local com faster-whisper e Silero VAD + silêncio adaptativo + Web Speech com debounce.
+- [x] **Marco 3:** Kokoro TTS local, vozes, velocidade, cache LRU e fallback para o navegador.
+- [x] **Marco 4:** Conversa hands-free, barge-in anti-eco, histórico truncado, pré-síntese e medidor de latência.
+- [x] **Marco 5:** Pronúncia em duas camadas (Whisper + fonemas), aba de prática, memória JSON e dicas PT-BR.
 - [ ] **Marco 6:** Memória do aluno com SQLite (erros recorrentes) e SRS adaptativo.
 - [ ] **Marco 7:** RAG local para materiais via embeddings locais (Ollama).
 - [ ] **Marco 8:** Testes ponta a ponta, tratamento de erros amigável e empacotamento.

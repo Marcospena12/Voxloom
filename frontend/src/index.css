@@ -9,6 +9,11 @@
   --me: #e3ece9;
   --fix: #fff3c4;
   --fixt: #5a4600;
+  --pron1: #b45309;
+  --pron2: #0f766e;
+  --good: #15803d;
+  --ok: #b45309;
+  --low: #b91c1c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +28,11 @@
     --me: #1d2e2a;
     --fix: #3a3210;
     --fixt: #f3dd8a;
+    --pron1: #fbbf24;
+    --pron2: #5eead4;
+    --good: #4ade80;
+    --ok: #fbbf24;
+    --low: #f87171;
   }
 }
 
@@ -313,6 +323,11 @@ textarea {
   background: var(--me);
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn.pri {
   background: var(--ac);
   color: var(--acx);
@@ -367,4 +382,328 @@ label {
   font-size: 13px;
   color: var(--mut);
   line-height: 1.4;
+}
+
+/* Marco 5 - Pronúncia */
+.word-hint {
+  position: relative;
+  display: inline;
+}
+
+.word-hint-trigger {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--pron1);
+}
+
+.word-hint-layer2 .word-hint-trigger {
+  text-decoration-color: var(--pron2);
+}
+
+.word-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(300px, 80vw);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--tx);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  white-space: normal;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.word-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.word-popover-title {
+  font-weight: 600;
+}
+
+.word-popover-ipa {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  color: var(--tx);
+}
+
+.word-popover-heard,
+.word-popover-hint {
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.word-popover-tip {
+  color: var(--tx);
+}
+
+.word-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.word-popover-btn {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.word-popover-error {
+  color: var(--low);
+  font-size: 12px;
+}
+
+.score-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--me);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.score-good {
+  color: var(--good);
+}
+
+.score-ok {
+  color: var(--ok);
+}
+
+.score-low {
+  color: var(--low);
+}
+
+.pronunciation-pane {
+  gap: 14px;
+}
+
+.pronunciation-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pronunciation-head h2 {
+  margin: 0;
+}
+
+.pron-status {
+  font-size: 12px;
+  color: var(--mut);
+  background: var(--me);
+  border-radius: 999px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.pron-status.ok {
+  color: var(--good);
+}
+
+.pron-status.warn {
+  color: var(--ok);
+}
+
+.pronunciation-notice,
+.pronunciation-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--fix);
+  color: var(--fixt);
+  font-size: 13px;
+}
+
+.pronunciation-error .btn {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--mut);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--tx);
+}
+
+.chip.on {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--acx);
+}
+
+.drill-card,
+.assessment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.drill-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.drill-text {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.drill-translation {
+  margin: 0;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.listening-note {
+  margin: 0;
+  color: var(--ac);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.assessment-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.assessment-kicker {
+  display: block;
+  font-size: 11px;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.assessment-total {
+  display: block;
+  font-size: 34px;
+  line-height: 1;
+}
+
+.assessment-words {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assessment-word {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bd);
+}
+
+.assessment-word:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.assessment-word-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ipa-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--mut);
+}
+
+.assessment-tip {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--fix);
+  color: var(--fixt);
+  font-size: 13px;
+}
+
+.pronunciation-memory {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pronunciation-memory .note {
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  header {
+    flex-wrap: wrap;
+  }
+
+  nav {
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .word-popover {
+    left: 0;
+    transform: none;
+  }
 }

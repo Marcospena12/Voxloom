@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MaterialTab } from './components/MaterialTab';
 import { PracticeTab } from './components/PracticeTab';
+import { PronunciationPractice } from './components/PronunciationPractice';
 import { SettingsTab } from './components/SettingsTab';
 import type { Note, Profile, Settings, TabType } from './types';
 import {
@@ -48,6 +49,13 @@ export function App() {
           </button>
           <button
             type="button"
+            className={activeTab === 'pronunciation' ? 'on' : ''}
+            onClick={() => setActiveTab('pronunciation')}
+          >
+            Pronúncia
+          </button>
+          <button
+            type="button"
             className={activeTab === 'material' ? 'on' : ''}
             onClick={() => setActiveTab('material')}
           >
@@ -71,6 +79,10 @@ export function App() {
             profiles={profiles}
             notes={notes}
           />
+        )}
+
+        {activeTab === 'pronunciation' && (
+          <PronunciationPractice settings={settings} />
         )}
 
         {activeTab === 'material' && (

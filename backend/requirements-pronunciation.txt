@@ -1,0 +1,4 @@
+torch>=2.4.0
+transformers>=4.40.0
+onnx>=1.17.0
+onnxscript>=0.1.0

@@ -1,9 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { fetchModels } from '../services/llm';
+import {
+  clearPronunciationMemory,
+  fetchPronunciationMemory,
+  fetchPronunciationStatus,
+} from '../services/pronunciation';
+import type {
+  PronunciationMemoryEntry,
+  PronunciationStatus,
+} from '../services/pronunciation';
 import { fetchSttStatus } from '../services/stt';
 import type { SttStatusResponse } from '../services/stt';
 import { fetchKokoroVoices, speak, stopAudio } from '../services/tts';
-import type { Profile, ProviderType, Settings, SttEngine, TtsEngine } from '../types';
+import type {
+  Profile,
+  ProviderType,
+  Settings,
+  SttEngine,
+  TtsEngine,
+  PronunciationMode,
+} from '../types';
+import { categoryLabel } from '../utils/pronunciation';
 import { PROVIDER_URLS } from '../utils/storage';
 
 interface SettingsTabProps {
@@ -25,6 +42,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [isTesting, setIsTesting] = useState<boolean>(false);
   const [sttStatus, setSttStatus] = useState<SttStatusResponse | null>(null);
   const [isPlayingSample, setIsPlayingSample] = useState<boolean>(false);
+  const [pronunciationStatus, setPronunciationStatus] =
+    useState<PronunciationStatus | null>(null);
+  const [pronunciationMemory, setPronunciationMemory] = useState<
+    PronunciationMemoryEntry[]
+  >([]);
+  const [pronunciationBusy, setPronunciationBusy] = useState<boolean>(false);
 
   useEffect(() => {
     const updateVoices = () => {
@@ -59,6 +82,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     fetchKokoroVoices()
       .then((voices) => setKokoroVoices(voices))
       .catch((e) => console.warn('Não foi possível carregar vozes Kokoro:', e));
+
+    fetchPronunciationStatus()
+      .then((status) => setPronunciationStatus(status))
+      .catch((e) => console.warn('Não foi possível obter status de pronúncia:', e));
+
+    fetchPronunciationMemory()
+      .then((memory) => setPronunciationMemory(memory.entries))
+      .catch((e) => console.warn('Não foi possível carregar memória de pronúncia:', e));
 
     return () => {
       stopAudio();
@@ -122,6 +153,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       key: settings.key,
     });
     alert(`Perfil "${name.trim()}" salvo com sucesso!`);
+  };
+
+  const handleClearPronunciationMemory = async () => {
+    if (!window.confirm('Limpar todo o histórico de erros de pronúncia?')) return;
+    setPronunciationBusy(true);
+    try {
+      const memory = await clearPronunciationMemory();
+      setPronunciationMemory(memory.entries);
+      setPronunciationStatus((prev) =>
+        prev ? { ...prev, memoryCount: memory.total } : prev
+      );
+    } catch (err) {
+      console.error('Falha ao limpar memória de pronúncia:', err);
+    } finally {
+      setPronunciationBusy(false);
+    }
   };
 
   return (
@@ -256,6 +303,87 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </label>
           </div>
         )}
+
+        <h2>Pronúncia</h2>
+        <label
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+          }}
+        >
+          <input
+            type="checkbox"
+            style={{ width: 'auto' }}
+            checked={settings.pronunciation}
+            onChange={(e) =>
+              onUpdateSettings((prev) => ({
+                ...prev,
+                pronunciation: e.target.checked,
+              }))
+            }
+          />
+          <span>Feedback de pronúncia na conversa e na prática</span>
+        </label>
+
+        <label>
+          Modo de análise
+          <select
+            value={settings.pronunciationMode}
+            onChange={(e) =>
+              onUpdateSettings((prev) => ({
+                ...prev,
+                pronunciationMode: e.target.value as PronunciationMode,
+              }))
+            }
+          >
+            <option value="phoneme">Fonemas (preciso, ~0,5s por frase)</option>
+            <option value="whisper">Whisper (leve, usa confiança das palavras)</option>
+          </select>
+        </label>
+
+        {pronunciationStatus ? (
+          <p className="hint">
+            {pronunciationStatus.available
+              ? `Modelo ${pronunciationStatus.model} · CPU · ${pronunciationStatus.vramMb} MB VRAM · ${pronunciationStatus.memoryCount} padrão(ões) na memória`
+              : pronunciationStatus.error || 'Modelo indisponível. Rode o preparo no run.ps1.'}
+          </p>
+        ) : (
+          <p className="hint">Verificando modelo de pronúncia…</p>
+        )}
+
+        <div className="pronunciation-memory">
+          <div className="row" style={{ alignItems: 'center' }}>
+            <span className="hint" style={{ flex: 1 }}>
+              Memória de erros ({pronunciationMemory.length})
+            </span>
+            <button
+              type="button"
+              className="btn"
+              disabled={pronunciationBusy || pronunciationMemory.length === 0}
+              onClick={handleClearPronunciationMemory}
+            >
+              {pronunciationBusy ? 'Limpando…' : 'Limpar memória'}
+            </button>
+          </div>
+          {pronunciationMemory.length === 0 ? (
+            <p className="hint">
+              Ainda não há padrões registrados. Os erros aparecem aqui após as avaliações.
+            </p>
+          ) : (
+            pronunciationMemory.slice(0, 6).map((entry) => (
+              <div className="note" key={`${entry.word}-${entry.category}`}>
+                <span>
+                  <strong>{entry.word}</strong> · {categoryLabel(entry.category)}
+                </span>
+                <span className="hint">
+                  {entry.count}x · {Math.round(entry.avg_score)}%
+                </span>
+              </div>
+            ))
+          )}
+        </div>
 
         <h2>Modelo de texto (cérebro)</h2>
         <div className="two">

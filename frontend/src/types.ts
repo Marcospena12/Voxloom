@@ -1,10 +1,14 @@
-export type TabType = 'practice' | 'material' | 'settings';
+export type TabType = 'practice' | 'pronunciation' | 'material' | 'settings';
 
 export type ProviderType = 'ollama' | 'lmstudio' | 'openai' | 'custom';
 
 export type TtsEngine = 'kokoro' | 'browser' | 'api';
 
 export type SttEngine = 'local' | 'browser';
+
+export type PronunciationMode = 'whisper' | 'phoneme';
+
+export type PronunciationSource = 'conversation' | 'practice';
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'interrupted';
 
@@ -22,6 +26,39 @@ export interface WordConfidence {
   start: number;
   end: number;
   probability: number;
+}
+
+export interface PronunciationWordScore {
+  index: number;
+  word: string;
+  score: number;
+  expectedIpa: string;
+  heardIpa: string;
+}
+
+export interface PronunciationIssue {
+  category: string;
+  wordIndex: number;
+  word: string;
+  expectedIpa: string;
+  heardIpa: string;
+  tip: string;
+  severity: 'high' | 'medium' | 'low' | string;
+  score: number;
+}
+
+export interface PronunciationAssessment {
+  layer: 2;
+  reliable: boolean;
+  reason: string | null;
+  overallScore: number;
+  words: PronunciationWordScore[];
+  issues: PronunciationIssue[];
+  heardIpa: string;
+  confidence: number;
+  model?: string;
+  duration?: number;
+  source?: PronunciationSource;
 }
 
 export interface Settings {
@@ -51,6 +88,9 @@ export interface Settings {
   vadBaseSilenceMs: number;
   vadExtendedSilenceMs: number;
   vadPositiveThreshold: number;
+  // Pronúncia Marco 5
+  pronunciation: boolean;
+  pronunciationMode: PronunciationMode;
   // Debug / Latency Marco 4
   debugLatency: boolean;
 }
@@ -76,4 +116,6 @@ export interface ChatMessage {
   rawText?: string;
   meta?: string;
   words?: WordConfidence[];
+  pronunciation?: PronunciationAssessment;
+  pronunciationPending?: boolean;
 }

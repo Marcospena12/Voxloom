@@ -3,6 +3,10 @@ import type { Settings } from '../types';
 let currentAudio: HTMLAudioElement | null = null;
 let currentResolve: (() => void) | null = null;
 let currentAbortController: AbortController | null = null;
+let sampleAudio: HTMLAudioElement | null = null;
+let sampleAbortController: AbortController | null = null;
+let sampleResolve: (() => void) | null = null;
+let sampleUrl: string | null = null;
 
 // Map for pre-synthesized audio Blobs: key -> Promise<Blob | null>
 const preSynthesizedBlobs = new Map<string, Promise<Blob | null>>();
@@ -57,6 +61,106 @@ export function stopAudio(): void {
     const res = currentResolve;
     currentResolve = null;
     res();
+  }
+}
+
+export function stopSample(): void {
+  if (sampleAbortController) {
+    sampleAbortController.abort();
+    sampleAbortController = null;
+  }
+  if (sampleAudio) {
+    const audio = sampleAudio;
+    sampleAudio = null;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+  }
+  if (sampleUrl) {
+    URL.revokeObjectURL(sampleUrl);
+    sampleUrl = null;
+  }
+  if (sampleResolve) {
+    const resolve = sampleResolve;
+    sampleResolve = null;
+    resolve();
+  }
+}
+
+export async function playSample(text: string, settings: Settings): Promise<boolean> {
+  const trimmed = text.trim();
+  if (!trimmed || settings.tts !== 'kokoro') return false;
+
+  stopSample();
+  const controller = new AbortController();
+  sampleAbortController = controller;
+  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+  let url: string | null = null;
+
+  try {
+    const res = await fetch('/api/tts/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: trimmed,
+        voice: settings.kokoroVoice || 'af_heart',
+        speed: settings.kokoroSpeed || 1.0,
+        lang: 'en-us',
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`Kokoro HTTP ${res.status}`);
+    }
+
+    const blob = await res.blob();
+    if (controller.signal.aborted) return false;
+
+    url = URL.createObjectURL(blob);
+    sampleUrl = url;
+    const audio = new Audio(url);
+    sampleAudio = audio;
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (sampleResolve === finish) sampleResolve = null;
+        resolve();
+      };
+      sampleResolve = finish;
+      audio.onended = finish;
+      audio.onerror = () => {
+        finish();
+        reject(new Error('Falha ao tocar amostra'));
+      };
+      audio.play().catch((err) => {
+        finish();
+        reject(err);
+      });
+    });
+    return true;
+  } catch (err) {
+    if ((err as Error).name !== 'AbortError') {
+      console.warn('Falha ao reproduzir amostra de pronúncia:', err);
+    }
+    return false;
+  } finally {
+    window.clearTimeout(timeoutId);
+    if (sampleAbortController === controller) {
+      sampleAbortController = null;
+    }
+    if (url) {
+      URL.revokeObjectURL(url);
+      if (sampleUrl === url) sampleUrl = null;
+    }
+    if (sampleAudio && sampleAudio.src === url) {
+      sampleAudio = null;
+    }
   }
 }
 

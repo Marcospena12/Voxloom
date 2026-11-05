@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { streamChatCompletion } from '../services/llm';
 import type { ChatMessagePayload } from '../services/llm';
+import { assessPronunciation } from '../services/pronunciation';
 import { isIncompletePhrase, transcribeAudio } from '../services/stt';
 import { prefetchSentenceAudio, speak, stopAudio } from '../services/tts';
 import type { VadController } from '../services/vad';
@@ -15,7 +16,15 @@ import type {
 } from '../types';
 import { applyBargeInToHistory } from '../utils/history';
 import { buildSystemPrompt, extractFix, extractSentences, sayOf } from '../utils/parser';
+import {
+  isAssessedWord,
+  issueForWord,
+  mapWhisperWords,
+  selectPronunciationHints,
+  tokenizeDisplay,
+} from '../utils/pronunciation';
 import { LatencyPanel } from './LatencyPanel';
+import { WordPronunciation } from './WordPronunciation';
 
 interface PracticeTabProps {
   settings: Settings;
@@ -270,6 +279,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
               }
 
               // Combine with previously pending utterance if any
+              const hadPending = Boolean(pendingSpeechRef.current);
               let fullText = newText;
               let fullWords = res.words || [];
 
@@ -297,7 +307,12 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                   }
                 }, waitTime);
               } else {
-                sendUserMessage(fullText, undefined, fullWords);
+                sendUserMessage(
+                  fullText,
+                  undefined,
+                  fullWords,
+                  hadPending ? undefined : audioBlob
+                );
               }
             } catch (err: any) {
               console.error('Erro na transcrição local:', err);
@@ -453,10 +468,44 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
   };
 
+  const assessUserPronunciation = async (
+    messageId: string,
+    audioBlob: Blob,
+    text: string
+  ) => {
+    try {
+      const assessment = await assessPronunciation(
+        audioBlob,
+        text,
+        'conversation',
+        true
+      );
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId
+            ? {
+                ...msg,
+                pronunciation: assessment.reliable ? assessment : undefined,
+                pronunciationPending: false,
+              }
+            : msg
+        )
+      );
+    } catch (err) {
+      console.warn('Falha ao avaliar pronúncia da conversa:', err);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId ? { ...msg, pronunciationPending: false } : msg
+        )
+      );
+    }
+  };
+
   const sendUserMessage = (
     text: string,
     confidence?: number | null,
-    words?: WordConfidence[]
+    words?: WordConfidence[],
+    audioBlob?: Blob
   ) => {
     const trimmed = text.trim();
     if (!trimmed || busyRef.current) return;
@@ -466,15 +515,25 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     pendingSpeechRef.current = null;
     setInterim('');
 
+    const shouldAssess = Boolean(
+      audioBlob &&
+        settings.pronunciation &&
+        settings.pronunciationMode === 'phoneme'
+    );
+
     const userMsg: ChatMessage = {
       id: generateMessageId(),
       role: 'user',
       sayText: trimmed,
       words: words && words.length > 0 ? words : undefined,
       meta: confidence ? `clareza da fala: ${Math.round(confidence * 100)}%` : undefined,
+      pronunciationPending: shouldAssess,
     };
 
     setMessages((prev) => [...prev, userMsg]);
+    if (shouldAssess && audioBlob) {
+      void assessUserPronunciation(userMsg.id, audioBlob, trimmed);
+    }
     triggerAssistantResponse(trimmed, [...messages, userMsg]);
   };
 
@@ -718,6 +777,76 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     setLatencyHistory([]);
   };
 
+  const renderUserText = (message: ChatMessage) => {
+    if (
+      !settings.pronunciation ||
+      (!message.words?.length && !message.pronunciation)
+    ) {
+      return message.sayText;
+    }
+
+    const tokens = tokenizeDisplay(message.sayText);
+    const matched = mapWhisperWords(message.sayText, message.words || []);
+    const hintIndices = new Set(
+      selectPronunciationHints(message.words || [], 2).map(
+        (hint) => hint.wordIndex
+      )
+    );
+
+    return tokens.map((token, index) => {
+      if (token.wordIndex === null) {
+        return (
+          <React.Fragment key={`text-${index}`}>{token.text}</React.Fragment>
+        );
+      }
+
+      const wordIndex = token.wordIndex;
+      const issue = issueForWord(message.pronunciation, wordIndex);
+      if (issue) {
+        return (
+          <WordPronunciation
+            key={`word-${index}`}
+            word={token.text}
+            settings={settings}
+            hint={{
+              layer: 2,
+              score: issue.score,
+              tip: issue.tip,
+              category: issue.category,
+              expectedIpa: issue.expectedIpa,
+              heardIpa: issue.heardIpa,
+            }}
+          />
+        );
+      }
+
+      if (isAssessedWord(message.pronunciation, wordIndex)) {
+        return (
+          <React.Fragment key={`word-${index}`}>{token.text}</React.Fragment>
+        );
+      }
+
+      const match = matched.get(wordIndex);
+      if (match && hintIndices.has(match.sourceIndex)) {
+        return (
+          <WordPronunciation
+            key={`word-${index}`}
+            word={token.text}
+            settings={settings}
+            hint={{
+              layer: 1,
+              probability: match.confidence.probability,
+            }}
+          />
+        );
+      }
+
+      return (
+        <React.Fragment key={`word-${index}`}>{token.text}</React.Fragment>
+      );
+    });
+  };
+
   const orbText = {
     idle: 'Falar',
     listening: 'Ouvindo',
@@ -793,9 +922,15 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
               key={m.id}
               className={`m ${m.role === 'user' ? 'me' : m.role === 'assistant' ? 'ai' : 'err'}`}
             >
-              {m.sayText}
+              {m.role === 'user' ? renderUserText(m) : m.sayText}
               {m.fixText && <div className="fix">{m.fixText}</div>}
               {m.meta && <div className="meta">{m.meta}</div>}
+              {m.pronunciationPending && (
+                <div className="meta">avaliando pronúncia…</div>
+              )}
+              {m.pronunciation?.reliable && (
+                <div className="meta">pronúncia: {m.pronunciation.overallScore}%</div>
+              )}
             </div>
           ))
         )}

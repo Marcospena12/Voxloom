@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS: Settings = {
   vadBaseSilenceMs: 800,
   vadExtendedSilenceMs: 1500,
   vadPositiveThreshold: 0.5,
+  pronunciation: true,
+  pronunciationMode: 'phoneme',
   debugLatency: false,
 };
 

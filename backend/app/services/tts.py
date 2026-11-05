@@ -1,34 +1,13 @@
 import io
 import logging
-import os
 from pathlib import Path
-import sys
 import threading
-from typing import Any, Dict, List, Optional
-import numpy as np
+from typing import Dict, List
 import soundfile as sf
 
+from app.services.espeak import setup_espeak_windows
+
 logger = logging.getLogger("speakly.tts")
-
-# Setup espeak-ng on Windows
-def setup_espeak_windows() -> bool:
-    if sys.platform == "win32":
-        try:
-            import espeakng_loader
-            from phonemizer.backend.espeak.wrapper import EspeakWrapper
-
-            lib_path = str(espeakng_loader.get_library_path())
-            data_path = str(espeakng_loader.get_data_path())
-            if os.path.exists(lib_path):
-                EspeakWrapper.set_library(lib_path)
-            if os.path.exists(data_path):
-                EspeakWrapper.set_data_path(data_path)
-            return True
-        except Exception as exc:
-            logger.warning(f"Não foi possível inicializar espeakng_loader: {exc}")
-            return False
-    return True
-
 
 setup_espeak_windows()
 

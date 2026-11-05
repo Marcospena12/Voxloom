@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speakly</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f1f4f3;--card:#fff;--tx:#12211f;--mut:#667673;--ac:#0f766e;--acx:#fff;--bd:#dce3e1;--me:#e3ece9;--fix:#fff3c4;--fixt:#5a4600}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1716;--card:#16221f;--tx:#e8f0ee;--mut:#8da29e;--ac:#2dd4bf;--acx:#06201c;--bd:#26362f;--me:#1d2e2a;--fix:#3a3210;--fixt:#f3dd8a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--bd)}
+h1{font-size:20px;margin:0;letter-spacing:-.02em}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{background:none;border:0;color:var(--mut);font:inherit;padding:6px 12px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--me);color:var(--tx);font-weight:600}
+main{flex:1;min-height:0;width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column}
+section{display:none;flex:1;min-height:0;flex-direction:column}
+section.on{display:flex}
+#chat{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.empty{margin:auto;text-align:center;color:var(--mut);max-width:34ch}
+.empty b{display:block;color:var(--tx);font-size:22px;margin-bottom:6px}
+.m{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap}
+.m.ai{background:var(--card);border:1px solid var(--bd);align-self:flex-start;border-bottom-left-radius:4px}
+.m.me{background:var(--me);align-self:flex-end;border-bottom-right-radius:4px}
+.m.err{background:var(--fix);color:var(--fixt);align-self:center;font-size:14px}
+.meta{font-size:12px;color:var(--mut);margin-top:2px;align-self:flex-end}
+.fix{margin-top:8px;padding:8px 10px;background:var(--fix);color:var(--fixt);border-radius:8px;font-size:14px}
+#dock{padding:12px 20px calc(16px + env(safe-area-inset-bottom,0));border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:10px;align-items:center}
+#interim{min-height:22px;color:var(--mut);font-style:italic;text-align:center}
+.row{display:flex;gap:8px;width:100%}
+.row input[type=text]{flex:1}
+#orb{width:84px;height:84px;border-radius:50%;border:0;background:var(--ac);color:var(--acx);font:600 13px inherit;cursor:pointer;position:relative}
+#orb.listening{animation:p 1.4s infinite}
+#orb.thinking{opacity:.55}
+#orb.speaking{background:var(--tx);color:var(--bg)}
+@keyframes p{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 55%,transparent)}100%{box-shadow:0 0 0 24px transparent}}
+@media(prefers-reduced-motion:reduce){#orb.listening{animation:none;outline:4px solid var(--ac)}}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
+.btn{font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.pane{padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.pane h2{font-size:15px;margin:10px 0 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);font-size:14px}
+.hint{font-size:13px;color:var(--mut)}
+#ctl{display:flex;gap:8px;padding:10px 20px 0}
+#ctl select{width:auto;flex:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Speakly</h1>
+  <nav>
+    <button data-t="practice" class="on">Praticar</button>
+    <button data-t="material">Material</button>
+    <button data-t="settings">Configurações</button>
+  </nav>
+</header>
+<main>
+  <section id="practice" class="on">
+    <div id="ctl">
+      <select id="prof" aria-label="Perfil de modelo"></select>
+      <select data-k="level" aria-label="Nível"><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select>
+      <select data-k="topic" aria-label="Tema"><option>Free conversation</option><option>Daily life</option><option>Travel</option><option>Work and career</option><option>Job interview</option><option>Movies and music</option><option>Tech and gaming</option></select>
+    </div>
+    <div id="chat"><div class="empty"><b>Vamos conversar?</b>Toque no botão, fale em inglês e a professora responde por voz. Correções aparecem em amarelo.</div></div>
+    <div id="dock">
+      <div id="interim" aria-live="polite"></div>
+      <button id="orb" aria-label="Iniciar ou parar conversa">Falar</button>
+      <div class="row"><input type="text" id="txt" placeholder="Ou digite aqui…" aria-label="Mensagem"><button class="btn" id="send">Enviar</button></div>
+      <button class="btn" id="reset" style="border:0;background:none;color:var(--mut);font-size:13px">Nova conversa</button>
+    </div>
+  </section>
+
+  <section id="material"><div class="pane">
+    <p class="hint">Arquivos .txt ou .md (gramática, vocabulário, listas de erros comuns, roteiros de aula). O conteúdo é enviado ao modelo como base da professora. Limite: ~6.000 caracteres no total.</p>
+    <label>Instruções para a professora<textarea id="style" rows="4" data-k="style" placeholder="Ex.: Corrija só erros que atrapalham a comunicação. Foque em phrasal verbs."></textarea></label>
+    <input type="file" id="file" accept=".txt,.md" multiple>
+    <div id="notes" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div></section>
+
+  <section id="settings"><div class="pane">
+    <h2>Modelo de texto (cérebro)</h2>
+    <div class="two">
+      <label>Provedor<select data-k="provider" id="provider"><option value="ollama">Ollama (local)</option><option value="lmstudio">LM Studio (local)</option><option value="openai">OpenAI</option><option value="custom">Outro (compatível com OpenAI)</option></select></label>
+      <label>Modelo<input data-k="model" list="models" placeholder="gemma3:12b"><datalist id="models"></datalist></label>
+    </div>
+    <label>URL base<input data-k="url"></label>
+    <label>API key (se necessário)<input data-k="key" type="password" autocomplete="off"></label>
+    <div class="row"><button class="btn" id="test">Testar conexão e listar modelos</button><span class="hint" id="status" style="align-self:center"></span></div>
+
+    <div class="two">
+      <label>Desativar raciocínio (mais rápido)<select data-k="nothink"><option value="1">Sim</option><option value="0">Não</option></select></label>
+      <label>Perfis<button class="btn" id="saveProf" type="button">Salvar config. atual como perfil</button></label>
+    </div>
+
+    <h2>Voz da professora</h2>
+    <label>Motor de voz<select data-k="tts" id="tts"><option value="browser">Navegador (grátis, offline)</option><option value="api">API compatível com OpenAI (Kokoro local, OpenAI…)</option></select></label>
+    <div id="ttsBrowser"><label>Voz<select id="voice" data-k="voice"></select></label></div>
+    <div id="ttsApi" style="display:none;flex-direction:column;gap:10px">
+      <label>URL base<input data-k="ttsUrl"></label>
+      <div class="two"><label>Modelo<input data-k="ttsModel"></label><label>Voz<input data-k="ttsVoice"></label></div>
+      <label>API key (se necessário)<input data-k="ttsKey" type="password" autocomplete="off"></label>
+    </div>
+
+    <h2>Professora</h2>
+    <div class="two"><label>Nome<input data-k="name"></label><label>Idioma do microfone<select data-k="lang"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label></div>
+    <p class="hint">Ollama: se der erro de CORS, inicie com a variável OLLAMA_ORIGINS=* e abra este app via http://localhost (veja o README). Reconhecimento de voz usa o Chrome/Edge, que envia o áudio ao serviço do navegador. Whisper local entra na próxima versão.</p>
+  </div></section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const PRE={ollama:'http://localhost:11434/v1',lmstudio:'http://localhost:1234/v1',openai:'https://api.openai.com/v1'};
+const D={provider:'ollama',url:PRE.ollama,model:'qwen3:8b',nothink:'1',key:'',tts:'browser',ttsUrl:'http://localhost:8880/v1',ttsKey:'',ttsModel:'kokoro',ttsVoice:'af_heart',voice:'',name:'Emma',lang:'en-US',level:'B1',topic:'Free conversation',style:''};
+let S={...D}, notes=[];
+try{S={...D,...JSON.parse(localStorage.getItem('cfg')||'{}')};notes=JSON.parse(localStorage.getItem('notes')||'[]')}catch{}
+const save=()=>{try{localStorage.setItem('cfg',JSON.stringify(S));localStorage.setItem('notes',JSON.stringify(notes))}catch{}};
+
+// profiles
+let profs=[{name:'Ollama · qwen3:8b',provider:'ollama',url:PRE.ollama,model:'qwen3:8b',key:''},{name:'LM Studio',provider:'lmstudio',url:PRE.lmstudio,model:'',key:''}];
+try{profs=JSON.parse(localStorage.getItem('profs'))||profs}catch{}
+function drawProfs(){$('#prof').innerHTML='<option value="">Perfil…</option>'+profs.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}
+$('#prof').onchange=e=>{const p=profs[e.target.value];if(!p)return;const{name,...c}=p;Object.assign(S,c);$$('[data-k]').forEach(el=>el.value=S[el.dataset.k]);save();sync()};
+$('#saveProf').onclick=()=>{const n=prompt('Nome do perfil:');if(!n)return;profs.push({name:n,provider:S.provider,url:S.url,model:S.model,key:S.key});try{localStorage.setItem('profs',JSON.stringify(profs))}catch{}drawProfs()};
+drawProfs();
+
+// tabs
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on')});
+
+// bind settings
+const sync=()=>{$('#ttsApi').style.display=S.tts==='api'?'flex':'none';$('#ttsBrowser').style.display=S.tts==='api'?'none':'block'};
+$$('[data-k]').forEach(el=>{el.value=S[el.dataset.k];el.onchange=()=>{S[el.dataset.k]=el.value;if(el.dataset.k==='provider'&&PRE[el.value]){S.url=PRE[el.value];$('[data-k=url]').value=S.url}save();sync()}});
+sync();
+function loadVoices(){const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));$('#voice').innerHTML=v.map(x=>`<option>${esc(x.name)}</option>`).join('');$('#voice').value=S.voice||(v[0]&&v[0].name)||''}
+speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
+
+// materials
+function drawNotes(){$('#notes').innerHTML=notes.map((n,i)=>`<div class="note"><span>${esc(n.name)} · ${n.text.length} caracteres</span><button class="btn" data-i="${i}">Remover</button></div>`).join('');$$('#notes button').forEach(b=>b.onclick=()=>{notes.splice(+b.dataset.i,1);save();drawNotes()})}
+$('#file').onchange=async e=>{for(const f of e.target.files)notes.push({name:f.name,text:await f.text()});e.target.value='';save();drawNotes()};
+drawNotes();
+
+// connection test
+$('#test').onclick=async()=>{const st=$('#status');st.textContent='Testando…';try{const r=await fetch(S.url.replace(/\/$/,'')+'/models',{headers:S.key?{Authorization:'Bearer '+S.key}:{}});if(!r.ok)throw new Error(r.status);const j=await r.json();$('#models').innerHTML=(j.data||[]).map(m=>`<option value="${esc(m.id)}">`).join('');st.textContent=`Conectado: ${(j.data||[]).length} modelo(s)`}catch(e){st.textContent='Falhou: '+e.message+' (veja CORS no README)'}};
+
+// teacher prompt
+function sys(){
+  const mat=notes.map(n=>`## ${n.name}\n${n.text}`).join('\n\n').slice(0,6000);
+  return `You are ${S.name}, a warm, patient English teacher with 15 years of experience, talking by voice with a Brazilian Portuguese speaker at CEFR level ${S.level}.
+Behave like a real person in a natural conversation, not like a chatbot: short turns (1-3 sentences), react to what they said, share a little of yourself, ask one follow-up question. Topic: ${S.topic}.
+Use vocabulary suited to their level. Never lecture or give lists.
+Reply in EXACTLY this format:
+<say>what you say out loud, plain text only: no markdown, emojis or lists</say>
+<fix>ONLY if the student made a real grammar, word-choice or naturalness mistake: "what they said" -> "better version", then a very short tip in Portuguese. Otherwise leave this empty.</fix>
+${S.style?`Extra teacher instructions: ${S.style}\n`:''}${mat?`Teaching material to draw from:\n${mat}`:''}${S.nothink==='1'&&S.provider!=='openai'?'\n/no_think':''}`;
+}
+
+// chat
+let hist=[],live=false,busy=false,rec=null,audio=null;
+const chat=$('#chat');
+function add(cls,html,meta,fix){
+  const e=chat.querySelector('.empty');e&&e.remove();
+  const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html+(fix?`<div class="fix">${esc(fix)}</div>`:'');chat.appendChild(d);
+  if(meta){const m=document.createElement('div');m.className='meta';m.textContent=meta;chat.appendChild(m)}
+  chat.scrollTop=chat.scrollHeight;return d;
+}
+function setState(s){const o=$('#orb');o.className=s;o.textContent={idle:'Falar',listening:'Ouvindo',thinking:'Pensando',speaking:'Parar'}[s]||'Falar'}
+
+async function speak(t){
+  if(S.tts==='api'){
+    const r=await fetch(S.ttsUrl.replace(/\/$/,'')+'/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',...(S.ttsKey?{Authorization:'Bearer '+S.ttsKey}:{})},body:JSON.stringify({model:S.ttsModel,voice:S.ttsVoice,input:t})});
+    if(!r.ok)throw new Error('Voz (API) respondeu '+r.status);
+    audio=new Audio(URL.createObjectURL(await r.blob()));
+    return new Promise(res=>{audio.onended=audio.onerror=res;audio.play().catch(res)});
+  }
+  return new Promise(res=>{
+    const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices();
+    const v=vs.find(x=>x.name===S.voice)||vs.find(x=>x.lang.startsWith('en'));
+    if(v)u.voice=v;u.lang='en-US';u.rate=.95;u.onend=u.onerror=res;speechSynthesis.speak(u);
+  });
+}
+function stopAudio(){speechSynthesis.cancel();if(audio){const a=audio;audio=null;a.pause();a.onended&&a.onended()}}
+
+let gen=0,ac=null,q=Promise.resolve();
+function sayOf(raw){
+  const c=raw.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'');
+  const i=c.indexOf('<say>');let s=i<0?(c.includes('<')?'':c):c.slice(i+5);
+  const j=s.indexOf('</say>');if(j>=0)s=s.slice(0,j);else s=s.replace(/<[^>]*$/,'');
+  return{s,c};
+}
+async function respond(){
+  busy=true;setState('thinking');const g=++gen;ac=new AbortController();q=Promise.resolve();
+  let raw='',sent=0,el=null;
+  const enqueue=t=>{q=q.then(()=>g===gen?speak(t):0).catch(e=>add('err',esc(e.message)))};
+  const flush=(s,fin)=>{
+    const re=/[^.!?…]+[.!?…]+["')]*\s+/g,rest=s.slice(sent);let m,last=0;
+    while((m=re.exec(rest))){enqueue(m[0].trim());last=re.lastIndex}
+    sent+=last;
+    if(fin&&sent<s.length){const t=s.slice(sent).trim();if(t)enqueue(t);sent=s.length}
+  };
+  try{
+    const r=await fetch(S.url.replace(/\/$/,'')+'/chat/completions',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...(S.key?{Authorization:'Bearer '+S.key}:{})},body:JSON.stringify({model:S.model,temperature:.8,stream:true,messages:[{role:'system',content:sys()},...hist.slice(-20)]})});
+    if(!r.ok)throw new Error('Modelo respondeu '+r.status+': '+(await r.text()).slice(0,160));
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const{done,value}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const l of lines){
+        if(!l.startsWith('data:'))continue;const d=l.slice(5).trim();if(d==='[DONE]')continue;
+        try{raw+=JSON.parse(d).choices[0].delta.content||''}catch{}
+      }
+      const{s}=sayOf(raw);
+      if(s.trim()){if(!el){el=add('ai','');setState('speaking')}el.textContent=s;chat.scrollTop=chat.scrollHeight;flush(s,false)}
+    }
+    let{s,c}=sayOf(raw);
+    if(!s.trim())s=c.replace(/<fix>[\s\S]*$/,'').replace(/<\/?say>/g,'').trim();
+    const fix=((c.match(/<fix>([\s\S]*?)<\/fix>/)||[])[1]||'').trim();
+    if(!el){el=add('ai','');setState('speaking')}
+    el.innerHTML=esc(s)+(fix?`<div class="fix">${esc(fix)}</div>`:'');
+    flush(s,true);hist.push({role:'assistant',content:raw});
+    await q;
+  }catch(e){if(e.name!=='AbortError'){add('err',esc(e.message));live=false}}
+  if(g===gen){busy=false;live?listen():setState('idle')}
+}
+function send(t,conf){
+  t=t.trim();if(!t||busy)return;
+  add('me',esc(t),conf?`clareza da fala: ${Math.round(conf*100)}%`:'');
+  hist.push({role:'user',content:t});respond();
+}
+function listen(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){add('err','Este navegador não suporta reconhecimento de voz. Use Chrome ou Edge, ou digite.');live=false;setState('idle');return}
+  stopAudio();rec=new SR();rec.lang=S.lang;rec.interimResults=true;
+  let fin='',conf=null;
+  rec.onresult=e=>{let i='';for(const r of e.results){i+=r[0].transcript;if(r.isFinal){fin=i;conf=r[0].confidence}}$('#interim').textContent=i};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){live=false;add('err','Permita o acesso ao microfone nas configurações do navegador.')}};
+  rec.onend=()=>{$('#interim').textContent='';if(!live)return setState('idle');if(fin)send(fin,conf);else if(!busy)setTimeout(()=>live&&listen(),250)};
+  setState('listening');try{rec.start()}catch{}
+}
+$('#orb').onclick=()=>{
+  if(live||busy){live=false;gen++;ac&&ac.abort();rec&&rec.abort();stopAudio();busy=false;setState('idle');return}
+  live=true;
+  if(!hist.length){hist.push({role:'user',content:'(The student just joined. Greet them warmly in one or two sentences and start the conversation.)'});respond()}else listen();
+};
+$('#send').onclick=()=>{const v=$('#txt').value;$('#txt').value='';send(v)};
+$('#txt').onkeydown=e=>{if(e.key==='Enter')$('#send').click()};
+$('#reset').onclick=()=>{live=false;gen++;ac&&ac.abort();rec&&rec.abort();stopAudio();hist=[];busy=false;chat.innerHTML='<div class="empty"><b>Nova conversa</b>Toque em Falar para começar.</div>';setState('idle')};
+</script>
+</body>
+</html>

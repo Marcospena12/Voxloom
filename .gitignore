@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.venv/
+env/
+__pycache__/
+*.pyc
+
+# Builds and cache
+dist/
+.vite/
+*.egg-info/
+.pytest_cache/
+
+# Local data & environment
+.env
+*.local
+*.db
+*.sqlite
+*.sqlite3
+
+# Temp files
+*.log

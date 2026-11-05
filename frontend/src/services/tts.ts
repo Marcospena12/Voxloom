@@ -2,6 +2,10 @@ import type { Settings } from '../types';
 
 let currentAudio: HTMLAudioElement | null = null;
 let currentResolve: (() => void) | null = null;
+let currentAbortController: AbortController | null = null;
+
+// Map for pre-synthesized audio Blobs: key -> Promise<Blob | null>
+const preSynthesizedBlobs = new Map<string, Promise<Blob | null>>();
 
 export interface KokoroVoicesResponse {
   voices: string[];
@@ -31,6 +35,10 @@ export async function fetchKokoroVoices(): Promise<string[]> {
 }
 
 export function stopAudio(): void {
+  if (currentAbortController) {
+    currentAbortController.abort();
+    currentAbortController = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -44,11 +52,44 @@ export function stopAudio(): void {
       // ignore
     }
   }
+  preSynthesizedBlobs.clear();
   if (currentResolve) {
     const res = currentResolve;
     currentResolve = null;
     res();
   }
+}
+
+/**
+ * Pre-synthesizes the next sentence in the background while the current sentence is playing.
+ */
+export function prefetchSentenceAudio(text: string, settings: Settings): void {
+  const trimmed = text.trim();
+  if (!trimmed || settings.tts !== 'kokoro') return;
+
+  const key = `${settings.kokoroVoice}_${settings.kokoroSpeed}_${trimmed}`;
+  if (preSynthesizedBlobs.has(key)) return;
+
+  const fetchPromise = (async (): Promise<Blob | null> => {
+    try {
+      const res = await fetch('/api/tts/speak', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: trimmed,
+          voice: settings.kokoroVoice || 'af_heart',
+          speed: settings.kokoroSpeed || 1.0,
+          lang: 'en-us',
+        }),
+      });
+      if (!res.ok) return null;
+      return await res.blob();
+    } catch {
+      return null;
+    }
+  })();
+
+  preSynthesizedBlobs.set(key, fetchPromise);
 }
 
 /**
@@ -90,12 +131,14 @@ function speakBrowser(text: string, settings: Settings): Promise<void> {
 
 /**
  * Synthesizes and plays a sentence of text.
- * Defaults to Local Kokoro TTS with timeout and automatic fallback to browser SpeechSynthesis.
+ * Defaults to Local Kokoro TTS with pre-fetch support, timeout, and automatic fallback to browser SpeechSynthesis.
+ * Calls onAudioStart right when audio actually begins playing (useful for latency metrics).
  */
 export function speak(
   text: string,
   settings: Settings,
-  onFallback?: (msg: string) => void
+  onFallback?: (msg: string) => void,
+  onAudioStart?: () => void
 ): Promise<void> {
   const trimmed = text.trim();
   if (!trimmed) {
@@ -108,27 +151,40 @@ export function speak(
       currentResolve = resolve;
 
       const abortController = new AbortController();
+      currentAbortController = abortController;
       const timeoutId = setTimeout(() => {
         abortController.abort();
       }, 7000); // 7s timeout fallback
 
-      fetch('/api/tts/speak', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: trimmed,
-          voice: settings.kokoroVoice || 'af_heart',
-          speed: settings.kokoroSpeed || 1.0,
-          lang: 'en-us',
-        }),
-        signal: abortController.signal,
-      })
-        .then(async (res) => {
+      const key = `${settings.kokoroVoice}_${settings.kokoroSpeed}_${trimmed}`;
+      const preBlobPromise = preSynthesizedBlobs.get(key);
+
+      const fetchPromise = preBlobPromise
+        ? preBlobPromise.then((b) => {
+            if (b) return b;
+            throw new Error('Pre-fetch failed');
+          })
+        : fetch('/api/tts/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: trimmed,
+              voice: settings.kokoroVoice || 'af_heart',
+              speed: settings.kokoroSpeed || 1.0,
+              lang: 'en-us',
+            }),
+            signal: abortController.signal,
+          }).then(async (res) => {
+            if (!res.ok) {
+              throw new Error(`Kokoro HTTP ${res.status}`);
+            }
+            return await res.blob();
+          });
+
+      fetchPromise
+        .then((blob) => {
           clearTimeout(timeoutId);
-          if (!res.ok) {
-            throw new Error(`Kokoro HTTP ${res.status}`);
-          }
-          const blob = await res.blob();
+          preSynthesizedBlobs.delete(key);
           const audioUrl = URL.createObjectURL(blob);
           const audio = new Audio(audioUrl);
           currentAudio = audio;
@@ -146,10 +202,19 @@ export function speak(
 
           audio.onended = finish;
           audio.onerror = finish;
-          await audio.play().catch(finish);
+          audio.onplay = () => {
+            if (onAudioStart) onAudioStart();
+          };
+
+          audio.play().catch(finish);
         })
         .catch((err) => {
           clearTimeout(timeoutId);
+          preSynthesizedBlobs.delete(key);
+          if (err.name === 'AbortError') {
+            resolve();
+            return;
+          }
           console.warn('Kokoro TTS falhou/demorou, usando voz do navegador:', err);
           if (onFallback) {
             onFallback('Kokoro demorou ou falhou. Usando voz do navegador temporariamente.');
@@ -202,7 +267,11 @@ export function speak(
 
           audio.onended = finish;
           audio.onerror = finish;
-          await audio.play().catch(finish);
+          audio.onplay = () => {
+            if (onAudioStart) onAudioStart();
+          };
+
+          audio.play().catch(finish);
         })
         .catch((err) => {
           console.error('Erro no TTS API:', err);
@@ -212,5 +281,6 @@ export function speak(
   }
 
   // 3. Browser SpeechSynthesis directly
+  if (onAudioStart) onAudioStart();
   return speakBrowser(trimmed, settings);
 }

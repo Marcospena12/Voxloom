@@ -2,17 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { streamChatCompletion } from '../services/llm';
 import type { ChatMessagePayload } from '../services/llm';
 import { isIncompletePhrase, transcribeAudio } from '../services/stt';
-import { speak, stopAudio } from '../services/tts';
+import { prefetchSentenceAudio, speak, stopAudio } from '../services/tts';
 import type { VadController } from '../services/vad';
 import type {
   ChatMessage,
+  LatencyBreakdown,
   Note,
   OrbState,
   Profile,
   Settings,
   WordConfidence,
 } from '../types';
+import { applyBargeInToHistory } from '../utils/history';
 import { buildSystemPrompt, extractFix, extractSentences, sayOf } from '../utils/parser';
+import { LatencyPanel } from './LatencyPanel';
 
 interface PracticeTabProps {
   settings: Settings;
@@ -32,6 +35,11 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
   const [interim, setInterim] = useState<string>('');
   const [inputText, setInputText] = useState<string>('');
 
+  // Latency tracking state
+  const [lastLatency, setLastLatency] = useState<LatencyBreakdown | null>(null);
+  const [latencyHistory, setLatencyHistory] = useState<LatencyBreakdown[]>([]);
+  const [showLatencyDebug, setShowLatencyDebug] = useState<boolean>(settings.debugLatency || false);
+
   const liveRef = useRef<boolean>(false);
   const busyRef = useRef<boolean>(false);
   const genRef = useRef<number>(0);
@@ -45,6 +53,26 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     words: WordConfidence[];
   } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
+
+  // Barge-in sentence tracker for active assistant turn
+  const activeAssistantMsgIdRef = useRef<string | null>(null);
+  const spokenSentencesRef = useRef<string[]>([]);
+  const currentFixTextRef = useRef<string | undefined>(undefined);
+
+  // Latency measurement timestamps (performance.now)
+  const latencyTimestampsRef = useRef<{
+    vadEnd: number;
+    sttEnd: number;
+    firstToken: number;
+    firstSentence: number;
+    firstAudio: number;
+  }>({
+    vadEnd: 0,
+    sttEnd: 0,
+    firstToken: 0,
+    firstSentence: 0,
+    firstAudio: 0,
+  });
 
   // Audio playback queue
   const audioQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -80,6 +108,8 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     clearDebounceTimer();
     accumulatedBrowserTextRef.current = '';
     pendingSpeechRef.current = null;
+    activeAssistantMsgIdRef.current = null;
+    spokenSentencesRef.current = [];
 
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -96,6 +126,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
 
     if (vadControllerRef.current) {
+      vadControllerRef.current.setBargeInMode(false);
       vadControllerRef.current.pause().catch(() => {});
     }
 
@@ -143,6 +174,38 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
   };
 
+  const triggerBargeIn = () => {
+    if (!busyRef.current) return;
+    console.log('⚡ Barge-in acionado pelo aluno!');
+
+    // Abort pending assistant LLM request and stop playing audio immediately
+    genRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    stopAudio();
+    audioQueueRef.current = Promise.resolve();
+    busyRef.current = false;
+
+    // Truncate assistant message in history to only spoken sentences
+    if (activeAssistantMsgIdRef.current) {
+      const assistantId = activeAssistantMsgIdRef.current;
+      const spoken = [...spokenSentencesRef.current];
+      const fix = currentFixTextRef.current;
+      setMessages((prev) => applyBargeInToHistory(prev, assistantId, spoken, fix));
+      activeAssistantMsgIdRef.current = null;
+      spokenSentencesRef.current = [];
+    }
+
+    setOrbState('interrupted');
+    setTimeout(() => {
+      if (liveRef.current && !busyRef.current) {
+        setOrbState('listening');
+      }
+    }, 400);
+  };
+
   const startLocalVadListening = async () => {
     setOrbState('listening');
     setInterim(pendingSpeechRef.current ? `${pendingSpeechRef.current.text} …` : 'Ouvindo…');
@@ -153,24 +216,44 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         const vad = await createVadListener(settings, {
           onSpeechStart: () => {
             clearDebounceTimer();
-            setOrbState('listening');
-            setInterim(
-              pendingSpeechRef.current
-                ? `${pendingSpeechRef.current.text} …`
-                : 'Ouvindo fala…'
-            );
+
+            // If teacher is currently speaking and student starts speaking, handle barge-in
+            if (busyRef.current) {
+              triggerBargeIn();
+            } else {
+              setOrbState('listening');
+              setInterim(
+                pendingSpeechRef.current
+                  ? `${pendingSpeechRef.current.text} …`
+                  : 'Ouvindo fala…'
+              );
+            }
           },
           onSpeechEnd: async (audioBlob: Blob) => {
-            if (!liveRef.current || busyRef.current) return;
+            if (!liveRef.current) return;
+
+            // Mark VAD speech end timestamp for latency measurement
+            const tVadEnd = performance.now();
+            latencyTimestampsRef.current = {
+              vadEnd: tVadEnd,
+              sttEnd: 0,
+              firstToken: 0,
+              firstSentence: 0,
+              firstAudio: 0,
+            };
+
             setOrbState('thinking');
             setInterim('Transcrevendo…');
 
             try {
               const res = await transcribeAudio(audioBlob, settings);
+              const tSttEnd = performance.now();
+              latencyTimestampsRef.current.sttEnd = tSttEnd;
+
               const newText = res.text.trim();
 
               if (!newText || res.no_speech_prob > 0.6) {
-                // If there's pending text, finalize it; otherwise continue listening
+                // Ignore background noise or empty speech
                 if (pendingSpeechRef.current) {
                   const finalUtterance = pendingSpeechRef.current;
                   pendingSpeechRef.current = null;
@@ -196,13 +279,12 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                 pendingSpeechRef.current = null;
               }
 
-              // Check if phrase sounds incomplete
+              // Check if phrase sounds incomplete (adaptive silence)
               if (isIncompletePhrase(fullText)) {
                 pendingSpeechRef.current = { text: fullText, words: fullWords };
                 setInterim(`${fullText} …`);
                 setOrbState('listening');
 
-                // Wait extended silence before auto-submitting
                 const waitTime = Math.max(
                   400,
                   settings.vadExtendedSilenceMs - settings.vadBaseSilenceMs
@@ -332,14 +414,12 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
       const currentText = accumulatedBrowserTextRef.current.trim();
       if (!currentText) {
-        // Continue listening
         setTimeout(() => {
           if (liveRef.current && !busyRef.current) startBrowserRecognition();
         }, 150);
         return;
       }
 
-      // Adaptive debounce for browser Web Speech
       const isInc = isIncompletePhrase(currentText);
       const delay = isInc
         ? settings.vadExtendedSilenceMs || 1500
@@ -354,7 +434,6 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         }
       }, delay);
 
-      // Re-arm recognition while timer is ticking
       setTimeout(() => {
         if (liveRef.current && !busyRef.current && !recognitionRef.current) {
           try {
@@ -387,11 +466,6 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     pendingSpeechRef.current = null;
     setInterim('');
 
-    // Pause VAD while user message is being processed
-    if (vadControllerRef.current) {
-      vadControllerRef.current.pause().catch(() => {});
-    }
-
     const userMsg: ChatMessage = {
       id: generateMessageId(),
       role: 'user',
@@ -416,16 +490,62 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     audioQueueRef.current = Promise.resolve();
 
     const assistantMsgId = generateMessageId();
-    const outputTracker = { raw: '', hasCreatedMessage: false };
-    const sentTracker = { index: 0 };
+    activeAssistantMsgIdRef.current = assistantMsgId;
+    spokenSentencesRef.current = [];
+    currentFixTextRef.current = undefined;
 
-    const enqueueAudio = (sentence: string) => {
+    const outputTracker = { raw: '', hasCreatedMessage: false };
+    const sentTracker = { index: 0, firstSentenceRecorded: false, isFirstDelta: true };
+
+    // Keep VAD listening with higher threshold during playback to allow barge-in
+    if (vadControllerRef.current) {
+      vadControllerRef.current.setBargeInMode(true);
+      if (!vadControllerRef.current.isListening()) {
+        vadControllerRef.current.start().catch(() => {});
+      }
+    }
+
+    const enqueueAudio = (sentence: string, nextSentenceToPreload?: string) => {
+      // Pre-synthesize the next sentence in the background while this one plays
+      if (nextSentenceToPreload) {
+        prefetchSentenceAudio(nextSentenceToPreload, settings);
+      }
+
       audioQueueRef.current = audioQueueRef.current
         .then(() => {
           if (gen === genRef.current) {
-            return speak(sentence, settings, (warning) => {
-              setInterim(warning);
-            });
+            return speak(
+              sentence,
+              settings,
+              (warning) => {
+                setInterim(warning);
+              },
+              () => {
+                // onAudioStart: track spoken sentence and calculate latency breakdown
+                if (gen === genRef.current) {
+                  spokenSentencesRef.current.push(sentence);
+
+                  if (latencyTimestampsRef.current.firstAudio === 0) {
+                    const tAudio = performance.now();
+                    latencyTimestampsRef.current.firstAudio = tAudio;
+
+                    const ts = latencyTimestampsRef.current;
+                    if (ts.vadEnd > 0) {
+                      const breakdown: LatencyBreakdown = {
+                        vadEndToSttEndMs: Math.round(Math.max(0, ts.sttEnd - ts.vadEnd)),
+                        sttEndToFirstTokenMs: Math.round(Math.max(0, ts.firstToken - ts.sttEnd)),
+                        firstTokenToFirstSentenceMs: Math.round(Math.max(0, ts.firstSentence - ts.firstToken)),
+                        firstSentenceToFirstAudioMs: Math.round(Math.max(0, ts.firstAudio - ts.firstSentence)),
+                        totalLatencyMs: Math.round(Math.max(0, ts.firstAudio - ts.vadEnd)),
+                        timestamp: Date.now(),
+                      };
+                      setLastLatency(breakdown);
+                      setLatencyHistory((prev) => [...prev.slice(-19), breakdown]);
+                    }
+                  }
+                }
+              }
+            );
           }
         })
         .catch((err) => {
@@ -439,9 +559,20 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         sentTracker.index,
         isFinal
       );
-      for (const sent of sentences) {
-        enqueueAudio(sent);
+
+      for (let i = 0; i < sentences.length; i++) {
+        const sentence = sentences[i];
+        const nextSentence = sentences[i + 1];
+
+        // Track when first complete sentence is formed
+        if (!sentTracker.firstSentenceRecorded) {
+          sentTracker.firstSentenceRecorded = true;
+          latencyTimestampsRef.current.firstSentence = performance.now();
+        }
+
+        enqueueAudio(sentence, nextSentence);
       }
+
       sentTracker.index = nextIndex;
     };
 
@@ -467,6 +598,12 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         ac.signal,
         (delta) => {
           if (gen !== genRef.current) return;
+
+          if (sentTracker.isFirstDelta) {
+            sentTracker.isFirstDelta = false;
+            latencyTimestampsRef.current.firstToken = performance.now();
+          }
+
           outputTracker.raw += delta;
 
           const { s } = sayOf(outputTracker.raw);
@@ -503,6 +640,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         s = c.replace(/<fix>[\s\S]*$/, '').replace(/<\/?say>/g, '').trim();
       }
       const fix = extractFix(c);
+      currentFixTextRef.current = fix;
 
       setMessages((prev) => {
         const exists = prev.some((m) => m.id === assistantMsgId);
@@ -542,6 +680,14 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     } finally {
       if (gen === genRef.current) {
         busyRef.current = false;
+        activeAssistantMsgIdRef.current = null;
+
+        // Reset VAD barge-in threshold back to standard sensitivity
+        if (vadControllerRef.current) {
+          vadControllerRef.current.setBargeInMode(false);
+        }
+
+        // Hands-free continuous cycle: naturally return to listening
         if (liveRef.current) {
           startListening();
         } else {
@@ -568,6 +714,8 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
   const handleResetConversation = () => {
     stopAll();
     setMessages([]);
+    setLastLatency(null);
+    setLatencyHistory([]);
   };
 
   const orbText = {
@@ -575,6 +723,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     listening: 'Ouvindo',
     thinking: 'Pensando',
     speaking: 'Parar',
+    interrupted: 'Interrompido',
   }[orbState];
 
   return (
@@ -634,6 +783,9 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                 STT Local ativo com Whisper ({settings.sttModel}) e Silero VAD
               </div>
             ) : null}
+            <div style={{ fontSize: '12px', marginTop: '8px', color: 'var(--mut)', fontStyle: 'italic' }}>
+              💡 Dica: Fones de ouvido são recomendados para evitar eco e auto-interrupção (barge-in).
+            </div>
           </div>
         ) : (
           messages.map((m) => (
@@ -648,6 +800,13 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
           ))
         )}
       </div>
+
+      <LatencyPanel
+        lastLatency={lastLatency}
+        history={latencyHistory}
+        visible={showLatencyDebug}
+        onClose={() => setShowLatencyDebug(false)}
+      />
 
       <div id="dock">
         <div id="interim" aria-live="polite">
@@ -691,14 +850,25 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
           </button>
         </div>
 
-        <button
-          className="btn"
-          id="reset"
-          style={{ border: 0, background: 'none', color: 'var(--mut)', fontSize: '13px' }}
-          onClick={handleResetConversation}
-        >
-          Nova conversa
-        </button>
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <button
+            className="btn"
+            id="reset"
+            style={{ border: 0, background: 'none', color: 'var(--mut)', fontSize: '13px' }}
+            onClick={handleResetConversation}
+          >
+            Nova conversa
+          </button>
+
+          <button
+            type="button"
+            className="btn"
+            style={{ border: 0, background: 'none', color: 'var(--mut)', fontSize: '12px' }}
+            onClick={() => setShowLatencyDebug((prev) => !prev)}
+          >
+            {showLatencyDebug ? '⚡ Ocultar latência' : '⚡ Painel de latência'}
+          </button>
+        </div>
       </div>
     </section>
   );

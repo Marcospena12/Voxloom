@@ -42,9 +42,23 @@ _MAX_CACHE_ENTRIES = 128
 
 def get_model_paths() -> tuple[Path, Path]:
     base_dir = Path(__file__).resolve().parent.parent.parent
-    model_path = base_dir / "models" / "kokoro" / "kokoro-v0_19.onnx"
+    # Prioritize kokoro-v1.0.onnx, fallback to kokoro-v0_19.onnx if needed
+    model_v1 = base_dir / "models" / "kokoro" / "kokoro-v1.0.onnx"
+    model_legacy = base_dir / "models" / "kokoro" / "kokoro-v0_19.onnx"
+    model_path = model_v1 if model_v1.exists() else model_legacy
+
     voices_path = base_dir / "models" / "kokoro" / "voices-v1.0.bin"
     return model_path, voices_path
+
+
+def warmup_kokoro() -> None:
+    """Pre-heats Kokoro and phonemizer during startup to avoid cold latency."""
+    try:
+        logger.info("Executando warm-up do Kokoro TTS...")
+        synthesize_speech("Hello", voice="af_heart", speed=1.0)
+        logger.info("Warm-up do Kokoro concluído com sucesso.")
+    except Exception as exc:
+        logger.warning(f"Falha durante warm-up do Kokoro: {exc}")
 
 
 def get_kokoro():

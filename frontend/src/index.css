@@ -252,6 +252,12 @@ section {
   color: var(--bg);
 }
 
+#orb.interrupted {
+  background: var(--fixt);
+  color: var(--fix);
+  transform: scale(0.95);
+}
+
 @keyframes pulse {
   0% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--ac) 55%, transparent);

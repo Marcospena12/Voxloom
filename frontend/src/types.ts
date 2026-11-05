@@ -6,7 +6,16 @@ export type TtsEngine = 'kokoro' | 'browser' | 'api';
 
 export type SttEngine = 'local' | 'browser';
 
-export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
+export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'interrupted';
+
+export interface LatencyBreakdown {
+  vadEndToSttEndMs: number;
+  sttEndToFirstTokenMs: number;
+  firstTokenToFirstSentenceMs: number;
+  firstSentenceToFirstAudioMs: number;
+  totalLatencyMs: number;
+  timestamp: number;
+}
 
 export interface WordConfidence {
   word: string;
@@ -42,6 +51,8 @@ export interface Settings {
   vadBaseSilenceMs: number;
   vadExtendedSilenceMs: number;
   vadPositiveThreshold: number;
+  // Debug / Latency Marco 4
+  debugLatency: boolean;
 }
 
 export interface Profile {

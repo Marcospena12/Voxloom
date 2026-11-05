@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vadBaseSilenceMs: 800,
   vadExtendedSilenceMs: 1500,
   vadPositiveThreshold: 0.5,
+  debugLatency: false,
 };
 
 export const DEFAULT_PROFILES: Profile[] = [

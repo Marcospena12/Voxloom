@@ -543,6 +543,19 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </label>
         </div>
 
+        <h2>Depuração e Diagnóstico</h2>
+        <label style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            style={{ width: 'auto' }}
+            checked={Boolean(settings.debugLatency)}
+            onChange={(e) =>
+              onUpdateSettings((prev) => ({ ...prev, debugLatency: e.target.checked }))
+            }
+          />
+          <span>Exibir painel de medição de latência ponta a ponta (STT ➔ TTFT ➔ Frase ➔ TTS ➔ Áudio)</span>
+        </label>
+
         <p className="hint">
           As requisições passam pelo backend FastAPI local (proxy).
           Com o motor local ativo, o áudio é capturado via Silero VAD no navegador e transcrito pelo faster-whisper na sua RTX 5060 Ti com baixa latência e word timestamps.

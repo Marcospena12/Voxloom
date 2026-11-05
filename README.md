@@ -2,24 +2,28 @@
 
 Tutor de inglês por voz com interface minimalista e foco em conversação fluida e natural.
 
-## Arquitetura Atual (Marco 3)
+## Arquitetura Atual (Marco 4)
 
 O Speakly opera em arquitetura monorepo moderna, modular e 100% local:
 
 - **Frontend (`frontend/`):** React 19, TypeScript e Vite.
-  - **Fila de reprodução por frase com Kokoro:** A professora começa a falar assim que a primeira oração é gerada pelo LLM, com baixa latência e fallback automático para o navegador se houver lentidão.
-  - **Silero VAD (`@ricky0123/vad-web` + `onnxruntime-web`):** Detecção de atividade de voz no navegador com modelo ONNX local (sem dependência de CDN/nuvem).
-  - **Silêncio adaptativo:** Janela base de silêncio (~800ms) estendida automaticamente (~1500ms) quando a frase parecer incompleta (conectivos, preposições ou hesitação).
-  - **Web Speech API mantida:** Com debounce adaptativo para juntar falas cortadas caso o navegador finalize a fala prematuramente.
+  - **Conversa Hands-free Contínua:** Após a professora terminar de falar, o app volta a ouvir o aluno sozinho, sem necessidade de clicar no botão a cada turno.
+  - **Barge-in com Limiar Anti-eco:** O Silero VAD monitora a fala do aluno mesmo durante a reprodução da voz da professora. Ao detectar voz firme por mais de ~320-380ms, interrompe o áudio na hora, aborta a geração do LLM e capta a nova fala.
+  - **Histórico Consistente e Truncado:** Na interrupção por barge-in, o histórico da conversa grava apenas as frases que a professora realmente chegou a pronunciar (anotadas com `… [interrupted]`), mantendo o contexto do LLM consistente com o que o aluno ouviu.
+  - **Pré-síntese de Frases em Background:** Enquanto uma frase toca, a próxima já é enviada para sintetização no Kokoro, eliminando pausas entre frases.
+  - **Medidor de Latência (Debug):** Painel discreto que divide e exibe cada etapa:
+    $$\text{VAD End} \xrightarrow{\text{STT}} \text{Whisper End} \xrightarrow{\text{TTFT}} \text{1º Token} \xrightarrow{\text{Frase}} \text{1ª Frase} \xrightarrow{\text{TTS}} \text{1º Áudio Playback}$$
+    Mostra os tempos da última rodada e a média móvel das rodadas.
+  - **Captura Anti-eco:** `echoCancellation: true`, `noiseSuppression: true` e `autoGainControl: true` ativados no microfone.
 - **Backend (`backend/`):** Python (FastAPI + httpx + faster-whisper + kokoro-onnx + ctranslate2).
-  - **TTS Local com Kokoro ONNX:** Síntese de voz neural de alta qualidade (`kokoro-v0_19.onnx` + `voices-v1.0.bin`) rodando localmente sem conflitos de DLL com o Whisper.
-  - **Cache LRU de frases curtas:** Frases frequentes, cumprimentos e dicas curtas são cacheados em memória para resposta instantânea (< 5ms).
+  - **TTS Local com Kokoro v1.0:** Modelo oficial `kokoro-v1.0.onnx` + `voices-v1.0.bin` com warm-up automático na inicialização da API (elimina cold latency da 1ª frase).
+  - **Cache LRU de frases curtas:** Cumprimentos e frases curtas armazenadas em memória RAM para retorno instantâneo (< 5ms).
   - **STT Local em GPU:** faster-whisper (`large-v3-turbo` ou `medium`) executando na GPU NVIDIA RTX 5060 Ti (CUDA 12.8 / cuDNN 9) em `float16`.
   - **Fallback automático para CPU:** Em caso de ausência ou falha de GPU, utiliza modelo `small` com quantização `int8`.
-  - **Anti-alucinação:** Filtro VAD embutido (`vad_filter=True`), descarte de silêncio/ruído via `no_speech_prob` e idioma fixado em inglês (com opção de auto-detect).
+  - **Anti-alucinação:** Filtro VAD embutido (`vad_filter=True`), descarte de silêncio/ruído via `no_speech_prob` e idioma fixado em inglês.
   - **Word Timestamps:** Retorno de timestamps de início/fim e probabilidade de confiança para cada palavra (base para treino de pronúncia).
   - **Proxy LLM assíncrono:** Repasse de SSE streaming para Ollama, LM Studio ou OpenAI eliminando problemas de CORS.
-- **Scripts de inicialização:** `run.ps1` e `run.bat` para checagem de dependências, download automático de modelos Kokoro e Silero VAD, e inicialização de backend e frontend em um clique.
+- **Scripts de inicialização:** `run.ps1` e `run.bat` para checagem de dependências, download automático de modelos Kokoro v1.0 e Silero VAD, e inicialização de backend e frontend em um clique.
 
 ---
 
@@ -32,16 +36,6 @@ No PowerShell:
 .\run.ps1
 ```
 Ou dê dois cliques no arquivo `run.bat`.
-
-O script irá:
-1. Criar e configurar o ambiente virtual `.venv`.
-2. Instalar dependências Python (FastAPI, faster-whisper, kokoro-onnx, soundfile, espeakng-loader, cuDNN 9, cuBLAS 12).
-3. Baixar os modelos do Kokoro (`kokoro-v0_19.onnx` e `voices-v1.0.bin`) caso ainda não existam.
-4. Instalar dependências Node no frontend e copiar os assets do Silero VAD.
-5. Iniciar a API FastAPI em `http://127.0.0.1:8000`.
-6. Iniciar o servidor Vite em `http://localhost:5173`.
-
-Acesse `http://localhost:5173`. O STT Local (faster-whisper) e TTS Local (Kokoro) são os padrões.
 
 ---
 
@@ -74,25 +68,10 @@ cd backend
 ### Frontend (vitest + build + lint)
 ```powershell
 cd frontend
-npm test          # Executa testes unitários (parser, VAD heuristic, TTS queue/cache)
+npm test          # Executa testes unitários (parser, VAD, state machine, barge-in history)
 npm run lint      # Valida sintaxe com oxlint
 npm run build     # Valida compilação TypeScript e gera bundle Vite
 ```
-
----
-
-## Configurações
-
-### Voz da Professora (TTS)
-- **Motor de voz:** `Kokoro TTS Local` (padrão, voz realista), `Navegador` (offline, gratuito) ou `API compatível com OpenAI`.
-- **Voz Kokoro:** Seleção de vozes (ex: `af_heart` recomendada, `af_bella`, `af_nicole`, `am_adam`, `bf_emma`...).
-- **Velocidade:** Slider de velocidade de fala de 0.6x a 1.6x.
-
-### Reconhecimento de Voz (STT)
-- **Motor de STT:** `Local (Silero VAD + faster-whisper)` ou `Navegador (Web Speech API)`.
-- **Modelo Whisper:** `large-v3-turbo` (padrão GPU ~1.5 GB VRAM), `medium` (~2.5 GB VRAM) ou `small` (CPU int8).
-- **Idioma:** `English` (forçado para evitar alucinações em outras línguas) ou `Auto-detectar`.
-- **Silêncio adaptativo:** Silêncio base (~800ms) e silêncio estendido (~1500ms).
 
 ---
 
@@ -101,7 +80,7 @@ npm run build     # Valida compilação TypeScript e gera bundle Vite
 - [x] **Marco 1:** Estrutura base Vite + React + TypeScript + Backend FastAPI (proxy LLM, scripts Windows, paridade total com o MVP).
 - [x] **Marco 2:** STT local com faster-whisper (`large-v3-turbo` em GPU float16 com fallback para CPU `small` em int8) + Silero VAD no frontend + silêncio adaptativo + Web Speech mantido com debounce.
 - [x] **Marco 3:** Kokoro TTS integrado localmente ao backend com seleção de vozes e velocidade, streaming por frase, cache LRU de memória e fallback suave para voz do navegador.
-- [ ] **Marco 4:** Conversa natural: hands-free com barge-in, estados reativos e medidor de latência TTFT.
+- [x] **Marco 4:** Conversa natural: hands-free contínuo, barge-in com limiar anti-eco, histórico truncado consistente, pré-síntese de frases e medidor de latência TTFT.
 - [ ] **Marco 5:** Treino de pronúncia com destaque de confiança por palavra do Whisper.
 - [ ] **Marco 6:** Memória do aluno com SQLite (erros recorrentes) e SRS adaptativo.
 - [ ] **Marco 7:** RAG local para materiais via embeddings locais (Ollama).

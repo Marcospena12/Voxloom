@@ -6,6 +6,7 @@ export interface VadController {
   pause: () => Promise<void>;
   destroy: () => Promise<void>;
   isListening: () => boolean;
+  setBargeInMode: (isBargeIn: boolean) => void;
 }
 
 export interface VadCallbacks {
@@ -28,15 +29,28 @@ export async function createVadListener(
   callbacks: VadCallbacks
 ): Promise<VadController> {
   const vadAssetUrl = getBackendVadUrl();
+  const defaultThreshold = settings.vadPositiveThreshold || 0.5;
 
   const myVad = await MicVAD.new({
     baseAssetPath: vadAssetUrl,
     onnxWASMBasePath: vadAssetUrl,
     model: 'v5',
-    positiveSpeechThreshold: settings.vadPositiveThreshold || 0.5,
+    positiveSpeechThreshold: defaultThreshold,
     negativeSpeechThreshold: 0.35,
     redemptionMs: settings.vadBaseSilenceMs || 800,
+    minSpeechMs: 320, // Requires ~320ms of continuous speech to trigger (prevents cough/noise trigger)
     startOnLoad: false,
+    getStream: async () => {
+      // Explicit echoCancellation, noiseSuppression, autoGainControl
+      return await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+    },
     ortConfig: (ort: any) => {
       ort.env.logLevel = 'error';
       if (ort.env.wasm) {
@@ -72,5 +86,12 @@ export async function createVadListener(
       await myVad.destroy();
     },
     isListening: () => myVad.listening,
+    setBargeInMode: (isBargeIn: boolean) => {
+      // While teacher is speaking, raise threshold to 0.78 to prevent self-interruption from speaker echo
+      myVad.setOptions({
+        positiveSpeechThreshold: isBargeIn ? 0.78 : defaultThreshold,
+        minSpeechMs: isBargeIn ? 380 : 300,
+      });
+    },
   };
 }

@@ -1,10 +1,20 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from app.routers import llm, stt, tts
+from app.services.tts import warmup_kokoro
 
-app = FastAPI(title="Speakly Backend API", version="0.3.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Warmup TTS on startup
+    warmup_kokoro()
+    yield
+
+
+app = FastAPI(title="Speakly Backend API", version="0.4.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

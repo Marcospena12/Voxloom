@@ -46,14 +46,14 @@ if (-not (Test-Path (Join-Path $VadBackendDir "silero_vad_v5.onnx"))) {
 
 # Garantir modelos do Kokoro TTS em backend/models/kokoro
 $KokoroDir = Join-Path $ProjectRoot "backend\models\kokoro"
-$KokoroModel = Join-Path $KokoroDir "kokoro-v0_19.onnx"
+$KokoroModel = Join-Path $KokoroDir "kokoro-v1.0.onnx"
 $KokoroVoices = Join-Path $KokoroDir "voices-v1.0.bin"
 
 if (-not (Test-Path $KokoroModel) -or -not (Test-Path $KokoroVoices)) {
-    Write-Host "[2/3] Baixando modelos do Kokoro TTS (uma única vez)..." -ForegroundColor Yellow
+    Write-Host "[2/3] Baixando modelos do Kokoro TTS v1.0 (uma única vez)..." -ForegroundColor Yellow
     New-Item -ItemType Directory -Path $KokoroDir -Force | Out-Null
     if (-not (Test-Path $KokoroModel)) {
-        Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files/kokoro-v0_19.onnx" -OutFile $KokoroModel
+        Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx" -OutFile $KokoroModel
     }
     if (-not (Test-Path $KokoroVoices)) {
         Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin" -OutFile $KokoroVoices

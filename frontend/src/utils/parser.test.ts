@@ -37,6 +37,7 @@ describe('parser utils', () => {
     );
     expect(prompt).toContain('You are Emma');
     expect(prompt).toContain('level B2');
+    expect(prompt).toContain('100% IN NATURAL ENGLISH');
     expect(prompt).toContain('<say>');
     expect(prompt).toContain('<fix>');
     expect(prompt).toContain('give up: desistir');

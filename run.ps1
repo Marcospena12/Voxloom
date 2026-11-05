@@ -33,15 +33,15 @@ if (-not (Test-Path $FrontendModules)) {
     Write-Host "[2/3] Dependências do frontend OK." -ForegroundColor Green
 }
 
-# Garantir assets do Silero VAD / ONNX em frontend/public/vad
-$VadPublicDir = Join-Path $ProjectRoot "frontend\public\vad"
-if (-not (Test-Path (Join-Path $VadPublicDir "silero_vad_v5.onnx"))) {
-    Write-Host "[2/3] Copiando assets do Silero VAD para public/vad..." -ForegroundColor Yellow
-    New-Item -ItemType Directory -Path $VadPublicDir -Force | Out-Null
-    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\@ricky0123\vad-web\dist\*.onnx") $VadPublicDir -Force -ErrorAction SilentlyContinue
-    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\@ricky0123\vad-web\dist\vad.worklet.bundle.min.js") $VadPublicDir -Force -ErrorAction SilentlyContinue
-    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\onnxruntime-web\dist\ort-wasm-simd-threaded.wasm") $VadPublicDir -Force -ErrorAction SilentlyContinue
-    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\onnxruntime-web\dist\ort-wasm-simd-threaded.mjs") $VadPublicDir -Force -ErrorAction SilentlyContinue
+# Garantir assets do Silero VAD / ONNX em backend/static/vad e frontend/public/vad
+$VadBackendDir = Join-Path $ProjectRoot "backend\static\vad"
+if (-not (Test-Path (Join-Path $VadBackendDir "silero_vad_v5.onnx"))) {
+    Write-Host "[2/3] Copiando assets do Silero VAD para backend/static/vad..." -ForegroundColor Yellow
+    New-Item -ItemType Directory -Path $VadBackendDir -Force | Out-Null
+    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\@ricky0123\vad-web\dist\*.onnx") $VadBackendDir -Force -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\@ricky0123\vad-web\dist\vad.worklet.bundle.min.js") $VadBackendDir -Force -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\onnxruntime-web\dist\*.wasm") $VadBackendDir -Force -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\onnxruntime-web\dist\*.mjs") $VadBackendDir -Force -ErrorAction SilentlyContinue
 }
 
 # 3. Subir Backend em segundo plano / nova janela

@@ -1,5 +1,7 @@
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.routers import llm, stt
 
 app = FastAPI(title="Speakly Backend API", version="0.3.0")
@@ -11,6 +13,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+static_vad_dir = Path(__file__).resolve().parent.parent / "static" / "vad"
+if static_vad_dir.exists():
+    app.mount(
+        "/static/vad",
+        StaticFiles(directory=str(static_vad_dir)),
+        name="static_vad",
+    )
 
 app.include_router(llm.router)
 app.include_router(stt.router)

@@ -126,7 +126,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     liveRef.current = true;
     if (messages.length === 0) {
       const initialPrompt =
-        '(The student just joined. Greet them warmly in one or two sentences and start the conversation.)';
+        '(The student just joined. Greet them warmly in English in one or two sentences and ask an engaging opening question in English to start the conversation.)';
       triggerAssistantResponse(initialPrompt, []);
     } else {
       startListening();

@@ -11,6 +11,13 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
+      '/static': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
+  },
+  optimizeDeps: {
+    exclude: ['@ricky0123/vad-web', 'onnxruntime-web'],
   },
 })

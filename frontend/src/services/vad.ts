@@ -15,18 +15,35 @@ export interface VadCallbacks {
   onError?: (err: any) => void;
 }
 
+function getBackendVadUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname || '127.0.0.1';
+    return `http://${host}:8000/static/vad/`;
+  }
+  return 'http://127.0.0.1:8000/static/vad/';
+}
+
 export async function createVadListener(
   settings: Settings,
   callbacks: VadCallbacks
 ): Promise<VadController> {
+  const vadAssetUrl = getBackendVadUrl();
+
   const myVad = await MicVAD.new({
-    baseAssetPath: '/vad/',
-    onnxWASMBasePath: '/vad/',
+    baseAssetPath: vadAssetUrl,
+    onnxWASMBasePath: vadAssetUrl,
     model: 'v5',
     positiveSpeechThreshold: settings.vadPositiveThreshold || 0.5,
     negativeSpeechThreshold: 0.35,
     redemptionMs: settings.vadBaseSilenceMs || 800,
     startOnLoad: false,
+    ortConfig: (ort: any) => {
+      ort.env.logLevel = 'error';
+      if (ort.env.wasm) {
+        ort.env.wasm.numThreads = 1;
+        ort.env.wasm.simd = true;
+      }
+    },
     onSpeechStart: () => {
       callbacks.onSpeechStart();
     },

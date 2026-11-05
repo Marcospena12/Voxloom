@@ -47,3 +47,10 @@ def test_stt_transcribe_empty_file():
     )
     assert response.status_code == 400
 
+
+def test_static_vad_files_served():
+    response = client.get("/static/vad/silero_vad_v5.onnx")
+    assert response.status_code == 200
+    assert len(response.content) > 0
+
+

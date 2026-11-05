@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchModels } from '../services/llm';
 import { fetchSttStatus } from '../services/stt';
 import type { SttStatusResponse } from '../services/stt';
-import { fetchKokoroVoices } from '../services/tts';
+import { fetchKokoroVoices, speak, stopAudio } from '../services/tts';
 import type { Profile, ProviderType, Settings, SttEngine, TtsEngine } from '../types';
 import { PROVIDER_URLS } from '../utils/storage';
 
@@ -24,6 +24,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [connectionStatus, setConnectionStatus] = useState<string>('');
   const [isTesting, setIsTesting] = useState<boolean>(false);
   const [sttStatus, setSttStatus] = useState<SttStatusResponse | null>(null);
+  const [isPlayingSample, setIsPlayingSample] = useState<boolean>(false);
 
   useEffect(() => {
     const updateVoices = () => {
@@ -60,11 +61,31 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       .catch((e) => console.warn('Não foi possível carregar vozes Kokoro:', e));
 
     return () => {
+      stopAudio();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.onvoiceschanged = null;
       }
     };
   }, [onUpdateSettings]);
+
+  const handleTestVoice = async () => {
+    if (isPlayingSample) {
+      stopAudio();
+      setIsPlayingSample(false);
+      return;
+    }
+
+    setIsPlayingSample(true);
+    try {
+      const sampleText =
+        'Hello! I am your English teacher. How does this voice sound to you?';
+      await speak(sampleText, settings);
+    } catch (e) {
+      console.error('Falha ao reproduzir exemplo de voz:', e);
+    } finally {
+      setIsPlayingSample(false);
+    }
+  };
 
   const handleProviderChange = (newProvider: ProviderType) => {
     const defaultUrl = PROVIDER_URLS[newProvider] || settings.url;
@@ -389,6 +410,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 />
               </label>
             </div>
+
+            <div className="row">
+              <button
+                className="btn"
+                type="button"
+                onClick={handleTestVoice}
+              >
+                {isPlayingSample ? '⏹ Parar exemplo' : '🔊 Ouvir exemplo da voz'}
+              </button>
+            </div>
+
             <p className="hint">
               Kokoro ONNX roda 100% local com ~500ms de latência por frase, cache de memória para frases frequentes e fallback automático para o navegador se houver atraso.
             </p>
@@ -396,21 +428,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         )}
 
         {settings.tts === 'browser' && (
-          <label>
-            Voz do navegador
-            <select
-              value={settings.voice}
-              onChange={(e) =>
-                onUpdateSettings((prev) => ({ ...prev, voice: e.target.value }))
-              }
-            >
-              {browserVoices.map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
-          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <label>
+              Voz do navegador
+              <select
+                value={settings.voice}
+                onChange={(e) =>
+                  onUpdateSettings((prev) => ({ ...prev, voice: e.target.value }))
+                }
+              >
+                {browserVoices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="row">
+              <button
+                className="btn"
+                type="button"
+                onClick={handleTestVoice}
+              >
+                {isPlayingSample ? '⏹ Parar exemplo' : '🔊 Ouvir exemplo da voz'}
+              </button>
+            </div>
+          </div>
         )}
 
         {settings.tts === 'api' && (
@@ -461,6 +505,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 }
               />
             </label>
+
+            <div className="row">
+              <button
+                className="btn"
+                type="button"
+                onClick={handleTestVoice}
+              >
+                {isPlayingSample ? '⏹ Parar exemplo' : '🔊 Ouvir exemplo da voz'}
+              </button>
+            </div>
           </div>
         )}
 

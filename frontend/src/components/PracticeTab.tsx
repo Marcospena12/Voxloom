@@ -3,7 +3,6 @@ import { streamChatCompletion } from '../services/llm';
 import type { ChatMessagePayload } from '../services/llm';
 import { isIncompletePhrase, transcribeAudio } from '../services/stt';
 import { speak, stopAudio } from '../services/tts';
-import { createVadListener } from '../services/vad';
 import type { VadController } from '../services/vad';
 import type {
   ChatMessage,
@@ -150,6 +149,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
     try {
       if (!vadControllerRef.current) {
+        const { createVadListener } = await import('../services/vad');
         const vad = await createVadListener(settings, {
           onSpeechStart: () => {
             clearDebounceTimer();

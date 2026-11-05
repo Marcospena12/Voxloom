@@ -17,7 +17,4 @@ export default defineConfig({
       },
     },
   },
-  optimizeDeps: {
-    exclude: ['@ricky0123/vad-web', 'onnxruntime-web'],
-  },
 })

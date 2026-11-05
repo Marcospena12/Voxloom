@@ -423,7 +423,9 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
       audioQueueRef.current = audioQueueRef.current
         .then(() => {
           if (gen === genRef.current) {
-            return speak(sentence, settings);
+            return speak(sentence, settings, (warning) => {
+              setInterim(warning);
+            });
           }
         })
         .catch((err) => {

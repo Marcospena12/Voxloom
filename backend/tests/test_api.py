@@ -54,3 +54,32 @@ def test_static_vad_files_served():
     assert len(response.content) > 0
 
 
+def test_tts_voices_list():
+    response = client.get("/api/tts/voices")
+    assert response.status_code == 200
+    data = response.json()
+    assert "voices" in data
+    assert "af_heart" in data["voices"]
+
+
+def test_tts_speak_endpoint_and_cache():
+    # Synthesize a short phrase
+    payload = {
+        "text": "Hello!",
+        "voice": "af_heart",
+        "speed": 1.0,
+        "lang": "en-us"
+    }
+    response1 = client.post("/api/tts/speak", json=payload)
+    assert response1.status_code == 200
+    assert response1.headers["content-type"] == "audio/wav"
+    assert len(response1.content) > 0
+
+    # Second call should be served from memory cache (X-TTS-Cached: true)
+    response2 = client.post("/api/tts/speak", json=payload)
+    assert response2.status_code == 200
+    assert response2.headers.get("x-tts-cached") == "true"
+    assert response2.content == response1.content
+
+
+

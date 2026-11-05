@@ -44,6 +44,22 @@ if (-not (Test-Path (Join-Path $VadBackendDir "silero_vad_v5.onnx"))) {
     Copy-Item (Join-Path $ProjectRoot "frontend\node_modules\onnxruntime-web\dist\*.mjs") $VadBackendDir -Force -ErrorAction SilentlyContinue
 }
 
+# Garantir modelos do Kokoro TTS em backend/models/kokoro
+$KokoroDir = Join-Path $ProjectRoot "backend\models\kokoro"
+$KokoroModel = Join-Path $KokoroDir "kokoro-v0_19.onnx"
+$KokoroVoices = Join-Path $KokoroDir "voices-v1.0.bin"
+
+if (-not (Test-Path $KokoroModel) -or -not (Test-Path $KokoroVoices)) {
+    Write-Host "[2/3] Baixando modelos do Kokoro TTS (uma única vez)..." -ForegroundColor Yellow
+    New-Item -ItemType Directory -Path $KokoroDir -Force | Out-Null
+    if (-not (Test-Path $KokoroModel)) {
+        Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files/kokoro-v0_19.onnx" -OutFile $KokoroModel
+    }
+    if (-not (Test-Path $KokoroVoices)) {
+        Invoke-WebRequest -Uri "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin" -OutFile $KokoroVoices
+    }
+}
+
 # 3. Subir Backend em segundo plano / nova janela
 Write-Host "[3/3] Iniciando Backend FastAPI (http://127.0.0.1:8000)..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectRoot'; Write-Host '--- Speakly Backend (Port 8000) ---' -ForegroundColor Cyan; & '$VenvPython' -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload"

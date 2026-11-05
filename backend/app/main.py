@@ -2,7 +2,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from app.routers import llm, stt
+from app.routers import llm, stt, tts
 
 app = FastAPI(title="Speakly Backend API", version="0.3.0")
 
@@ -24,6 +24,7 @@ if static_vad_dir.exists():
 
 app.include_router(llm.router)
 app.include_router(stt.router)
+app.include_router(tts.router)
 
 
 @app.get("/api/health")

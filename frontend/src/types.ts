@@ -2,7 +2,7 @@ export type TabType = 'practice' | 'material' | 'settings';
 
 export type ProviderType = 'ollama' | 'lmstudio' | 'openai' | 'custom';
 
-export type TtsEngine = 'browser' | 'api';
+export type TtsEngine = 'kokoro' | 'browser' | 'api';
 
 export type SttEngine = 'local' | 'browser';
 
@@ -32,6 +32,9 @@ export interface Settings {
   level: string;
   topic: string;
   style: string;
+  // TTS Marco 3
+  kokoroVoice: string;
+  kokoroSpeed: number;
   // STT Marco 2
   stt: SttEngine;
   sttModel: string;

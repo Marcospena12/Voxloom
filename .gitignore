@@ -17,6 +17,9 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
+backend/models/
+*.bin
+*.onnx
 
 # Temp files
 *.log

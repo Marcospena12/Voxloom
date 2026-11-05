@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchModels } from '../services/llm';
 import { fetchSttStatus } from '../services/stt';
 import type { SttStatusResponse } from '../services/stt';
+import { fetchKokoroVoices } from '../services/tts';
 import type { Profile, ProviderType, Settings, SttEngine, TtsEngine } from '../types';
 import { PROVIDER_URLS } from '../utils/storage';
 
@@ -18,6 +19,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onSaveProfile,
 }) => {
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [kokoroVoices, setKokoroVoices] = useState<string[]>([]);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<string>('');
   const [isTesting, setIsTesting] = useState<boolean>(false);
@@ -51,6 +53,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     fetchSttStatus()
       .then((status) => setSttStatus(status))
       .catch((e) => console.warn('Não foi possível obter status do STT:', e));
+
+    // Fetch Kokoro voices from backend
+    fetchKokoroVoices()
+      .then((voices) => setKokoroVoices(voices))
+      .catch((e) => console.warn('Não foi possível carregar vozes Kokoro:', e));
 
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -336,12 +343,59 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               }))
             }
           >
+            <option value="kokoro">Kokoro TTS Local (Natural, alta qualidade) [Padrão]</option>
             <option value="browser">Navegador (grátis, offline)</option>
-            <option value="api">API compatível com OpenAI (Kokoro local, OpenAI…)</option>
+            <option value="api">API compatível com OpenAI (Kokoro-FastAPI, OpenAI…)</option>
           </select>
         </label>
 
-        {settings.tts === 'browser' ? (
+        {settings.tts === 'kokoro' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div className="two">
+              <label>
+                Voz Kokoro
+                <select
+                  value={settings.kokoroVoice}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({ ...prev, kokoroVoice: e.target.value }))
+                  }
+                >
+                  {kokoroVoices.length > 0 ? (
+                    kokoroVoices.map((v) => (
+                      <option key={v} value={v}>
+                        {v} {v === 'af_heart' ? '(Recomendada)' : ''}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="af_heart">af_heart (Recomendada)</option>
+                  )}
+                </select>
+              </label>
+
+              <label>
+                Velocidade da fala ({settings.kokoroSpeed}x)
+                <input
+                  type="range"
+                  min={0.6}
+                  max={1.6}
+                  step={0.05}
+                  value={settings.kokoroSpeed}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({
+                      ...prev,
+                      kokoroSpeed: parseFloat(e.target.value),
+                    }))
+                  }
+                />
+              </label>
+            </div>
+            <p className="hint">
+              Kokoro ONNX roda 100% local com ~500ms de latência por frase, cache de memória para frases frequentes e fallback automático para o navegador se houver atraso.
+            </p>
+          </div>
+        )}
+
+        {settings.tts === 'browser' && (
           <label>
             Voz do navegador
             <select
@@ -357,7 +411,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               ))}
             </select>
           </label>
-        ) : (
+        )}
+
+        {settings.tts === 'api' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <label>
               URL base (TTS API)

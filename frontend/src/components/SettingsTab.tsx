@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { fetchModels } from '../services/llm';
-import type { Profile, ProviderType, Settings, TtsEngine } from '../types';
+import { fetchSttStatus } from '../services/stt';
+import type { SttStatusResponse } from '../services/stt';
+import type { Profile, ProviderType, Settings, SttEngine, TtsEngine } from '../types';
 import { PROVIDER_URLS } from '../utils/storage';
 
 interface SettingsTabProps {
@@ -19,6 +21,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [modelOptions, setModelOptions] = useState<string[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<string>('');
   const [isTesting, setIsTesting] = useState<boolean>(false);
+  const [sttStatus, setSttStatus] = useState<SttStatusResponse | null>(null);
 
   useEffect(() => {
     const updateVoices = () => {
@@ -43,6 +46,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.onvoiceschanged = updateVoices;
     }
+
+    // Check backend STT status
+    fetchSttStatus()
+      .then((status) => setSttStatus(status))
+      .catch((e) => console.warn('Não foi possível obter status do STT:', e));
 
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -91,6 +99,136 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   return (
     <section id="settings">
       <div className="pane">
+        <h2>Reconhecimento de Voz (STT)</h2>
+        <label>
+          Motor de STT
+          <select
+            value={settings.stt}
+            onChange={(e) =>
+              onUpdateSettings((prev) => ({
+                ...prev,
+                stt: e.target.value as SttEngine,
+              }))
+            }
+          >
+            <option value="local">Local (Silero VAD + faster-whisper na GPU) [Recomendado]</option>
+            <option value="browser">Navegador (Web Speech API com debounce adaptativo)</option>
+          </select>
+        </label>
+
+        {settings.stt === 'local' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div className="two">
+              <label>
+                Modelo Whisper (Backend)
+                <select
+                  value={settings.sttModel}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({ ...prev, sttModel: e.target.value }))
+                  }
+                >
+                  <option value="large-v3-turbo">large-v3-turbo (GPU float16 ~1.5 GB)</option>
+                  <option value="medium">medium (GPU float16 ~2.5 GB)</option>
+                  <option value="small">small (Fallback CPU int8 / leve)</option>
+                </select>
+              </label>
+
+              <label>
+                Idioma do Aluno
+                <select
+                  value={settings.sttAutoDetect ? 'auto' : 'en'}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({
+                      ...prev,
+                      sttAutoDetect: e.target.value === 'auto',
+                    }))
+                  }
+                >
+                  <option value="en">English (fixo - anti-alucinação)</option>
+                  <option value="auto">Auto-detectar idioma</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="two">
+              <label>
+                Silêncio base para envio (ms)
+                <input
+                  type="number"
+                  min={400}
+                  max={2500}
+                  step={100}
+                  value={settings.vadBaseSilenceMs}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({
+                      ...prev,
+                      vadBaseSilenceMs: parseInt(e.target.value, 10) || 800,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Silêncio estendido se incompleto (ms)
+                <input
+                  type="number"
+                  min={800}
+                  max={4000}
+                  step={100}
+                  value={settings.vadExtendedSilenceMs}
+                  onChange={(e) =>
+                    onUpdateSettings((prev) => ({
+                      ...prev,
+                      vadExtendedSilenceMs: parseInt(e.target.value, 10) || 1500,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            {sttStatus && (
+              <p className="hint">
+                Backend STT: {sttStatus.cuda_available ? '🟢 GPU CUDA disponível' : '🟡 CPU Ativa'} | Dispositivo: {sttStatus.active_device} | Modelo: {sttStatus.active_model}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="two">
+            <label>
+              Debounce de pausa base (ms)
+              <input
+                type="number"
+                min={400}
+                max={2000}
+                step={100}
+                value={settings.vadBaseSilenceMs}
+                onChange={(e) =>
+                  onUpdateSettings((prev) => ({
+                    ...prev,
+                    vadBaseSilenceMs: parseInt(e.target.value, 10) || 800,
+                  }))
+                }
+              />
+            </label>
+            <label>
+              Debounce de fala incompleta (ms)
+              <input
+                type="number"
+                min={800}
+                max={3000}
+                step={100}
+                value={settings.vadExtendedSilenceMs}
+                onChange={(e) =>
+                  onUpdateSettings((prev) => ({
+                    ...prev,
+                    vadExtendedSilenceMs: parseInt(e.target.value, 10) || 1500,
+                  }))
+                }
+              />
+            </label>
+          </div>
+        )}
+
         <h2>Modelo de texto (cérebro)</h2>
         <div className="two">
           <label>
@@ -296,9 +434,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
 
         <p className="hint">
-          As requisições passam pelo backend FastAPI local (proxy), eliminando problemas de CORS
-          com Ollama e LM Studio. Reconhecimento de voz utiliza a Web Speech API no navegador.
-          O Whisper local com GPU entrará no Marco 2.
+          As requisições passam pelo backend FastAPI local (proxy).
+          Com o motor local ativo, o áudio é capturado via Silero VAD no navegador e transcrito pelo faster-whisper na sua RTX 5060 Ti com baixa latência e word timestamps.
         </p>
       </div>
     </section>

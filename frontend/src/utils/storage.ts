@@ -24,6 +24,12 @@ export const DEFAULT_SETTINGS: Settings = {
   level: 'B1',
   topic: 'Free conversation',
   style: '',
+  stt: 'local',
+  sttModel: 'large-v3-turbo',
+  sttAutoDetect: false,
+  vadBaseSilenceMs: 800,
+  vadExtendedSilenceMs: 1500,
+  vadPositiveThreshold: 0.5,
 };
 
 export const DEFAULT_PROFILES: Profile[] = [

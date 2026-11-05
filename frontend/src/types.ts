@@ -4,7 +4,16 @@ export type ProviderType = 'ollama' | 'lmstudio' | 'openai' | 'custom';
 
 export type TtsEngine = 'browser' | 'api';
 
+export type SttEngine = 'local' | 'browser';
+
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export interface WordConfidence {
+  word: string;
+  start: number;
+  end: number;
+  probability: number;
+}
 
 export interface Settings {
   provider: ProviderType;
@@ -23,6 +32,13 @@ export interface Settings {
   level: string;
   topic: string;
   style: string;
+  // STT Marco 2
+  stt: SttEngine;
+  sttModel: string;
+  sttAutoDetect: boolean;
+  vadBaseSilenceMs: number;
+  vadExtendedSilenceMs: number;
+  vadPositiveThreshold: number;
 }
 
 export interface Profile {
@@ -45,4 +61,5 @@ export interface ChatMessage {
   fixText?: string;
   rawText?: string;
   meta?: string;
+  words?: WordConfidence[];
 }

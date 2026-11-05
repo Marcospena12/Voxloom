@@ -1,8 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { streamChatCompletion } from '../services/llm';
 import type { ChatMessagePayload } from '../services/llm';
+import { isIncompletePhrase, transcribeAudio } from '../services/stt';
 import { speak, stopAudio } from '../services/tts';
-import type { ChatMessage, Note, OrbState, Profile, Settings } from '../types';
+import { createVadListener } from '../services/vad';
+import type { VadController } from '../services/vad';
+import type {
+  ChatMessage,
+  Note,
+  OrbState,
+  Profile,
+  Settings,
+  WordConfidence,
+} from '../types';
 import { buildSystemPrompt, extractFix, extractSentences, sayOf } from '../utils/parser';
 
 interface PracticeTabProps {
@@ -28,9 +38,16 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
   const genRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
+  const vadControllerRef = useRef<VadController | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const accumulatedBrowserTextRef = useRef<string>('');
+  const pendingSpeechRef = useRef<{
+    text: string;
+    words: WordConfidence[];
+  } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
-  // Audio queue promise chain
+  // Audio playback queue
   const audioQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const scrollToBottom = () => {
@@ -43,10 +60,27 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     scrollToBottom();
   }, [messages, interim]);
 
+  const generateMessageId = () => {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  };
+
+  const clearDebounceTimer = () => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  };
+
   const stopAll = () => {
     liveRef.current = false;
     busyRef.current = false;
     genRef.current += 1;
+    clearDebounceTimer();
+    accumulatedBrowserTextRef.current = '';
+    pendingSpeechRef.current = null;
 
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -62,11 +96,26 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
       recognitionRef.current = null;
     }
 
+    if (vadControllerRef.current) {
+      vadControllerRef.current.pause().catch(() => {});
+    }
+
     stopAudio();
     audioQueueRef.current = Promise.resolve();
     setOrbState('idle');
     setInterim('');
   };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      stopAll();
+      if (vadControllerRef.current) {
+        vadControllerRef.current.destroy().catch(() => {});
+        vadControllerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleOrbClick = () => {
     if (liveRef.current || busyRef.current) {
@@ -76,15 +125,138 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
     liveRef.current = true;
     if (messages.length === 0) {
-      // Prompt initial greeting
-      const initialPrompt = '(The student just joined. Greet them warmly in one or two sentences and start the conversation.)';
+      const initialPrompt =
+        '(The student just joined. Greet them warmly in one or two sentences and start the conversation.)';
       triggerAssistantResponse(initialPrompt, []);
     } else {
       startListening();
     }
   };
 
-  const startListening = () => {
+  const startListening = async () => {
+    clearDebounceTimer();
+    stopAudio();
+
+    if (settings.stt === 'local') {
+      await startLocalVadListening();
+    } else {
+      startBrowserRecognition();
+    }
+  };
+
+  const startLocalVadListening = async () => {
+    setOrbState('listening');
+    setInterim(pendingSpeechRef.current ? `${pendingSpeechRef.current.text} …` : 'Ouvindo…');
+
+    try {
+      if (!vadControllerRef.current) {
+        const vad = await createVadListener(settings, {
+          onSpeechStart: () => {
+            clearDebounceTimer();
+            setOrbState('listening');
+            setInterim(
+              pendingSpeechRef.current
+                ? `${pendingSpeechRef.current.text} …`
+                : 'Ouvindo fala…'
+            );
+          },
+          onSpeechEnd: async (audioBlob: Blob) => {
+            if (!liveRef.current || busyRef.current) return;
+            setOrbState('thinking');
+            setInterim('Transcrevendo…');
+
+            try {
+              const res = await transcribeAudio(audioBlob, settings);
+              const newText = res.text.trim();
+
+              if (!newText || res.no_speech_prob > 0.6) {
+                // If there's pending text, finalize it; otherwise continue listening
+                if (pendingSpeechRef.current) {
+                  const finalUtterance = pendingSpeechRef.current;
+                  pendingSpeechRef.current = null;
+                  sendUserMessage(
+                    finalUtterance.text,
+                    undefined,
+                    finalUtterance.words
+                  );
+                } else {
+                  setOrbState('listening');
+                  setInterim('');
+                }
+                return;
+              }
+
+              // Combine with previously pending utterance if any
+              let fullText = newText;
+              let fullWords = res.words || [];
+
+              if (pendingSpeechRef.current) {
+                fullText = `${pendingSpeechRef.current.text} ${newText}`.trim();
+                fullWords = [...pendingSpeechRef.current.words, ...(res.words || [])];
+                pendingSpeechRef.current = null;
+              }
+
+              // Check if phrase sounds incomplete
+              if (isIncompletePhrase(fullText)) {
+                pendingSpeechRef.current = { text: fullText, words: fullWords };
+                setInterim(`${fullText} …`);
+                setOrbState('listening');
+
+                // Wait extended silence before auto-submitting
+                const waitTime = Math.max(
+                  400,
+                  settings.vadExtendedSilenceMs - settings.vadBaseSilenceMs
+                );
+                debounceTimerRef.current = window.setTimeout(() => {
+                  if (pendingSpeechRef.current && liveRef.current && !busyRef.current) {
+                    const toSend = pendingSpeechRef.current;
+                    pendingSpeechRef.current = null;
+                    sendUserMessage(toSend.text, undefined, toSend.words);
+                  }
+                }, waitTime);
+              } else {
+                sendUserMessage(fullText, undefined, fullWords);
+              }
+            } catch (err: any) {
+              console.error('Erro na transcrição local:', err);
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: generateMessageId(),
+                  role: 'error',
+                  sayText: `Erro na transcrição Whisper: ${err.message}`,
+                },
+              ]);
+              setOrbState('listening');
+              setInterim('');
+            }
+          },
+          onMisfire: () => {
+            if (!pendingSpeechRef.current) {
+              setInterim('');
+            }
+          },
+        });
+        vadControllerRef.current = vad;
+      }
+
+      await vadControllerRef.current.start();
+    } catch (err: any) {
+      console.error('Falha ao inicializar Silero VAD:', err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: generateMessageId(),
+          role: 'error',
+          sayText: `Falha ao iniciar microfone com Silero VAD: ${err.message}`,
+        },
+      ]);
+      liveRef.current = false;
+      setOrbState('idle');
+    }
+  };
+
+  const startBrowserRecognition = () => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
@@ -94,7 +266,8 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         {
           id: generateMessageId(),
           role: 'error',
-          sayText: 'Este navegador não suporta reconhecimento de voz Web Speech API. Use Chrome ou Edge, ou digite.',
+          sayText:
+            'Este navegador não suporta reconhecimento Web Speech API. Use Chrome ou Edge, ou selecione o motor Local nas Configurações.',
         },
       ]);
       liveRef.current = false;
@@ -102,13 +275,12 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
       return;
     }
 
-    stopAudio();
     const rec = new SpeechRecognition();
     recognitionRef.current = rec;
     rec.lang = settings.lang || 'en-US';
     rec.interimResults = true;
 
-    let finalTranscript = '';
+    let finalChunk = '';
     let confidence: number | null = null;
 
     rec.onresult = (e: any) => {
@@ -117,15 +289,19 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         const item = e.results[i];
         interimTranscript += item[0].transcript;
         if (item.isFinal) {
-          finalTranscript = interimTranscript;
+          finalChunk = item[0].transcript;
           confidence = item[0].confidence;
         }
       }
-      setInterim(interimTranscript);
+
+      const display = accumulatedBrowserTextRef.current
+        ? `${accumulatedBrowserTextRef.current} ${interimTranscript}`.trim()
+        : interimTranscript;
+      setInterim(display);
     };
 
     rec.onerror = (e: any) => {
-      console.warn('Erro de reconhecimento:', e.error);
+      console.warn('Erro Web Speech API:', e.error);
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         liveRef.current = false;
         setMessages((prev) => [
@@ -141,48 +317,86 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     };
 
     rec.onend = () => {
-      setInterim('');
       recognitionRef.current = null;
-      if (!liveRef.current) {
+      if (!liveRef.current || busyRef.current) {
         setOrbState('idle');
         return;
       }
 
-      if (finalTranscript.trim()) {
-        sendUserMessage(finalTranscript.trim(), confidence);
-      } else if (!busyRef.current) {
-        // Keep listening
-        setTimeout(() => {
-          if (liveRef.current && !busyRef.current) {
-            startListening();
-          }
-        }, 250);
+      if (finalChunk.trim()) {
+        accumulatedBrowserTextRef.current = accumulatedBrowserTextRef.current
+          ? `${accumulatedBrowserTextRef.current} ${finalChunk.trim()}`
+          : finalChunk.trim();
+        finalChunk = '';
       }
+
+      const currentText = accumulatedBrowserTextRef.current.trim();
+      if (!currentText) {
+        // Continue listening
+        setTimeout(() => {
+          if (liveRef.current && !busyRef.current) startBrowserRecognition();
+        }, 150);
+        return;
+      }
+
+      // Adaptive debounce for browser Web Speech
+      const isInc = isIncompletePhrase(currentText);
+      const delay = isInc
+        ? settings.vadExtendedSilenceMs || 1500
+        : settings.vadBaseSilenceMs || 800;
+
+      clearDebounceTimer();
+      debounceTimerRef.current = window.setTimeout(() => {
+        if (liveRef.current && !busyRef.current && accumulatedBrowserTextRef.current) {
+          const toSend = accumulatedBrowserTextRef.current;
+          accumulatedBrowserTextRef.current = '';
+          sendUserMessage(toSend, confidence);
+        }
+      }, delay);
+
+      // Re-arm recognition while timer is ticking
+      setTimeout(() => {
+        if (liveRef.current && !busyRef.current && !recognitionRef.current) {
+          try {
+            startBrowserRecognition();
+          } catch {
+            // ignore
+          }
+        }
+      }, 100);
     };
 
     setOrbState('listening');
     try {
       rec.start();
-    } catch (err) {
-      console.warn('Não foi possível iniciar recognition:', err);
+    } catch {
+      // ignore
     }
   };
 
-  const generateMessageId = () => {
-    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-      return crypto.randomUUID();
-    }
-    return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  };
-
-  const sendUserMessage = (text: string, confidence?: number | null) => {
+  const sendUserMessage = (
+    text: string,
+    confidence?: number | null,
+    words?: WordConfidence[]
+  ) => {
     const trimmed = text.trim();
     if (!trimmed || busyRef.current) return;
+
+    clearDebounceTimer();
+    accumulatedBrowserTextRef.current = '';
+    pendingSpeechRef.current = null;
+    setInterim('');
+
+    // Pause VAD while user message is being processed
+    if (vadControllerRef.current) {
+      vadControllerRef.current.pause().catch(() => {});
+    }
 
     const userMsg: ChatMessage = {
       id: generateMessageId(),
       role: 'user',
       sayText: trimmed,
+      words: words && words.length > 0 ? words : undefined,
       meta: confidence ? `clareza da fala: ${Math.round(confidence * 100)}%` : undefined,
     };
 
@@ -239,7 +453,6 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         })),
       ];
 
-      // If userText wasn't in history yet (e.g. initial greeting prompt)
       if (
         conversationHistory[conversationHistory.length - 1]?.content !== userText
       ) {
@@ -414,7 +627,11 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
           <div className="empty">
             <b>Vamos conversar?</b>
             Toque no botão, fale em inglês e a professora responde por voz.
-            Correções aparecem em amarelo.
+            {settings.stt === 'local' ? (
+              <div style={{ fontSize: '13px', marginTop: '6px', color: 'var(--mut)' }}>
+                STT Local ativo com Whisper ({settings.sttModel}) e Silero VAD
+              </div>
+            ) : null}
           </div>
         ) : (
           messages.map((m) => (

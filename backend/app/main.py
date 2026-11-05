@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import llm
+from app.routers import llm, stt
 
 app = FastAPI(title="Speakly Backend API", version="0.3.0")
 
@@ -13,6 +13,7 @@ app.add_middleware(
 )
 
 app.include_router(llm.router)
+app.include_router(stt.router)
 
 
 @app.get("/api/health")

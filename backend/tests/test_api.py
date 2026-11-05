@@ -29,3 +29,21 @@ def test_models_endpoint_connection_error_handled():
     )
     assert response.status_code == 502
     assert "Falha ao listar modelos" in response.json()["detail"]
+
+
+def test_stt_status_endpoint():
+    response = client.get("/api/stt/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert "cuda_available" in data
+    assert "active_device" in data
+    assert "active_model" in data
+
+
+def test_stt_transcribe_empty_file():
+    response = client.post(
+        "/api/stt/transcribe",
+        files={"file": ("empty.wav", b"", "audio/wav")},
+    )
+    assert response.status_code == 400
+

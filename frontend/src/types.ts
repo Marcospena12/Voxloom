@@ -118,4 +118,8 @@ export interface ChatMessage {
   words?: WordConfidence[];
   pronunciation?: PronunciationAssessment;
   pronunciationPending?: boolean;
+  sttConfidence?: number;
+  createdAt?: number;
+  latency?: LatencyBreakdown;
+  interrupted?: boolean;
 }

@@ -39,6 +39,7 @@ export function applyBargeInToHistory(
         sayText: truncated.sayText,
         fixText: truncated.fixText,
         rawText: `<say>${truncated.sayText}</say>${truncated.fixText ? `<fix>${truncated.fixText}</fix>` : ''}`,
+        interrupted: true,
       };
     }
     return m;

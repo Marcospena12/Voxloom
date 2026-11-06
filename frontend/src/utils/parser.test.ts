@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildSystemPrompt, extractFix, extractSentences, sayOf } from './parser';
+import {
+  buildSttMetadata,
+  buildSystemPrompt,
+  extractFix,
+  extractSentences,
+  sayOf,
+} from './parser';
 import { DEFAULT_SETTINGS } from './storage';
 
 describe('parser utils', () => {
@@ -37,10 +43,25 @@ describe('parser utils', () => {
     );
     expect(prompt).toContain('You are Emma');
     expect(prompt).toContain('level B2');
-    expect(prompt).toContain('100% IN NATURAL ENGLISH');
+    expect(prompt).toContain('Topic: free conversation');
+    expect(prompt).toContain('TEACHING PRINCIPLES');
+    expect(prompt).toContain('Adjust level');
     expect(prompt).toContain('<say>');
     expect(prompt).toContain('<fix>');
     expect(prompt).toContain('give up: desistir');
     expect(prompt).toContain('/no_think');
+    expect(prompt).toContain('Meaning first');
+    expect(prompt).toContain('Speech recognition errors');
+    expect(prompt).toContain('Feedback policy');
+    expect(prompt).toContain('Pronunciation');
+    expect(prompt).toContain('Fluency');
+  });
+
+  it('buildSttMetadata marks low confidence and keeps it separate from speech', () => {
+    const metadata = buildSttMetadata(0.42);
+    expect(metadata).toContain('confidence=0.42');
+    expect(metadata).toContain('level=low');
+    expect(metadata).toContain("separate from the student's speech");
+    expect(buildSttMetadata(undefined)).toContain('confidence=unknown');
   });
 });

@@ -76,7 +76,6 @@ export function App() {
           <PracticeTab
             settings={settings}
             onUpdateSettings={setSettings}
-            profiles={profiles}
             notes={notes}
           />
         )}

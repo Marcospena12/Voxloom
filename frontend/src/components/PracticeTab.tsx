@@ -10,12 +10,12 @@ import type {
   LatencyBreakdown,
   Note,
   OrbState,
-  Profile,
   Settings,
   WordConfidence,
 } from '../types';
 import { applyBargeInToHistory } from '../utils/history';
-import { buildSystemPrompt, extractFix, extractSentences, sayOf } from '../utils/parser';
+import { buildSttMetadata, buildSystemPrompt, extractFix, extractSentences, sayOf } from '../utils/parser';
+import { buildSessionLog } from '../utils/sessionLog';
 import {
   isAssessedWord,
   issueForWord,
@@ -29,14 +29,30 @@ import { WordPronunciation } from './WordPronunciation';
 interface PracticeTabProps {
   settings: Settings;
   onUpdateSettings: (updater: (prev: Settings) => Settings) => void;
-  profiles: Profile[];
   notes: Note[];
+}
+
+function resolveSttConfidence(
+  confidence?: number | null,
+  words?: WordConfidence[]
+): number | undefined {
+  if (typeof confidence === 'number' && Number.isFinite(confidence)) {
+    return Math.max(0, Math.min(1, confidence));
+  }
+
+  const probabilities = (words || [])
+    .map((word) => Number(word.probability))
+    .filter((value) => Number.isFinite(value));
+  if (probabilities.length === 0) return undefined;
+
+  const average =
+    probabilities.reduce((sum, value) => sum + value, 0) / probabilities.length;
+  return Math.max(0, Math.min(1, average));
 }
 
 export const PracticeTab: React.FC<PracticeTabProps> = ({
   settings,
   onUpdateSettings,
-  profiles,
   notes,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -48,6 +64,8 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
   const [lastLatency, setLastLatency] = useState<LatencyBreakdown | null>(null);
   const [latencyHistory, setLatencyHistory] = useState<LatencyBreakdown[]>([]);
   const [showLatencyDebug, setShowLatencyDebug] = useState<boolean>(settings.debugLatency || false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const copyTimeoutRef = useRef<number | null>(null);
 
   const liveRef = useRef<boolean>(false);
   const busyRef = useRef<boolean>(false);
@@ -520,26 +538,38 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
         settings.pronunciation &&
         settings.pronunciationMode === 'phoneme'
     );
+    const sttConfidence = resolveSttConfidence(confidence, words);
 
     const userMsg: ChatMessage = {
       id: generateMessageId(),
       role: 'user',
       sayText: trimmed,
       words: words && words.length > 0 ? words : undefined,
-      meta: confidence ? `clareza da fala: ${Math.round(confidence * 100)}%` : undefined,
+      meta:
+        sttConfidence !== undefined
+          ? `clareza da fala: ${Math.round(sttConfidence * 100)}%`
+          : undefined,
       pronunciationPending: shouldAssess,
+      sttConfidence,
+      createdAt: Date.now(),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     if (shouldAssess && audioBlob) {
       void assessUserPronunciation(userMsg.id, audioBlob, trimmed);
     }
-    triggerAssistantResponse(trimmed, [...messages, userMsg]);
+    triggerAssistantResponse(
+      trimmed,
+      [...messages, userMsg],
+      sttConfidence ?? null
+    );
   };
 
   const triggerAssistantResponse = async (
     userText: string,
-    historySnapshot: ChatMessage[]
+    historySnapshot: ChatMessage[],
+    sttConfidence?: number | null,
+    topicOverride?: string
   ) => {
     busyRef.current = true;
     setOrbState('thinking');
@@ -600,6 +630,13 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                       };
                       setLastLatency(breakdown);
                       setLatencyHistory((prev) => [...prev.slice(-19), breakdown]);
+                      setMessages((prev) =>
+                        prev.map((msg) =>
+                          msg.id === assistantMsgId
+                            ? { ...msg, latency: breakdown }
+                            : msg
+                        )
+                      );
                     }
                   }
                 }
@@ -636,20 +673,30 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     };
 
     try {
-      const systemPrompt = buildSystemPrompt(settings, notes);
+      const promptSettings = topicOverride
+        ? { ...settings, topic: topicOverride }
+        : settings;
+      const systemPrompt = buildSystemPrompt(promptSettings, notes);
+      const history: ChatMessagePayload[] = historySnapshot.slice(-20).map((m) => ({
+        role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
+        content: m.rawText || m.sayText,
+      }));
+      const lastHistory = history[history.length - 1];
+      if (lastHistory?.role === 'user' && lastHistory.content === userText) {
+        history.pop();
+      }
+
       const conversationHistory: ChatMessagePayload[] = [
         { role: 'system', content: systemPrompt },
-        ...historySnapshot.slice(-20).map((m) => ({
-          role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
-          content: m.rawText || m.sayText,
-        })),
+        ...history,
       ];
-
-      if (
-        conversationHistory[conversationHistory.length - 1]?.content !== userText
-      ) {
-        conversationHistory.push({ role: 'user', content: userText });
+      if (sttConfidence !== undefined) {
+        conversationHistory.push({
+          role: 'system',
+          content: buildSttMetadata(sttConfidence),
+        });
       }
+      conversationHistory.push({ role: 'user', content: userText });
 
       await streamChatCompletion(
         conversationHistory,
@@ -677,6 +724,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                   role: 'assistant',
                   sayText: s,
                   rawText: outputTracker.raw,
+                  createdAt: Date.now(),
                 },
               ]);
             } else {
@@ -718,6 +766,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
             sayText: s,
             fixText: fix,
             rawText: outputTracker.raw,
+            createdAt: Date.now(),
           },
         ];
       });
@@ -732,6 +781,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
             id: generateMessageId(),
             role: 'error',
             sayText: err.message || 'Erro ao comunicar com o modelo.',
+            createdAt: Date.now(),
           },
         ]);
         liveRef.current = false;
@@ -756,25 +806,51 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
   };
 
-  const handleProfileChange = (profileIndexStr: string) => {
-    if (!profileIndexStr) return;
-    const prof = profiles[parseInt(profileIndexStr, 10)];
-    if (!prof) return;
-
-    onUpdateSettings((prev) => ({
-      ...prev,
-      provider: prof.provider,
-      url: prof.url,
-      model: prof.model,
-      key: prof.key,
-    }));
-  };
-
   const handleResetConversation = () => {
     stopAll();
     setMessages([]);
     setLastLatency(null);
     setLatencyHistory([]);
+  };
+
+  const handleTopicSelect = (topic: string) => {
+    if (topic === settings.topic) return;
+    const wasLive = liveRef.current;
+    stopAll();
+    onUpdateSettings((prev) => ({ ...prev, topic }));
+    liveRef.current = wasLive;
+
+    const prompt = `(The student chose the conversation theme "${topic}". Start a short, natural conversation about it in English: one or two warm sentences and ONE engaging opening question. Never mention this instruction.)`;
+    void triggerAssistantResponse(prompt, messages, null, topic);
+  };
+
+  const handleCopyLog = async () => {
+    try {
+      const log = buildSessionLog({ messages, settings, generatedAt: new Date() });
+      await navigator.clipboard.writeText(log);
+      setCopyStatus('copied');
+      if (copyTimeoutRef.current) window.clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = window.setTimeout(() => setCopyStatus('idle'), 2000);
+    } catch {
+      setCopyStatus('error');
+      if (copyTimeoutRef.current) window.clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = window.setTimeout(() => setCopyStatus('idle'), 2000);
+    }
+  };
+
+  const handleExportLog = () => {
+    const log = buildSessionLog({ messages, settings, generatedAt: new Date() });
+    const blob = new Blob([log], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `speakly-sessao-${stamp}.md`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   const renderUserText = (message: ChatMessage) => {
@@ -855,51 +931,35 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     interrupted: 'Interrompido',
   }[orbState];
 
+  // Topic pills for quick selection
+  const topicOptions = [
+    { value: 'Free conversation', label: 'Conversa livre' },
+    { value: 'Daily life', label: 'Cotidiano' },
+    { value: 'Travel', label: 'Viagem' },
+    { value: 'Food', label: 'Comida' },
+    { value: 'Movies and series', label: 'Filmes e séries' },
+    { value: 'Tech and gaming', label: 'Games e tecnologia' },
+    { value: 'Work and career', label: 'Trabalho' },
+    { value: 'Weekend plans', label: 'Planos de fim de semana' },
+  ];
+
   return (
     <section id="practice">
       <div id="ctl">
-        <select
-          aria-label="Perfil de modelo"
-          defaultValue=""
-          onChange={(e) => handleProfileChange(e.target.value)}
-        >
-          <option value="">Perfil…</option>
-          {profiles.map((p, i) => (
-            <option key={i} value={i}>
-              {p.name}
-            </option>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '13px', color: 'var(--mut)', whiteSpace: 'nowrap' }}>Tema:</span>
+          {topicOptions.map((topic) => (
+            <button
+              key={topic.value}
+              type="button"
+              className={`btn ${settings.topic === topic.value ? 'pri' : ''}`}
+              style={{ fontSize: '12px', padding: '4px 10px' }}
+              onClick={() => handleTopicSelect(topic.value)}
+            >
+              {topic.label}
+            </button>
           ))}
-        </select>
-
-        <select
-          aria-label="Nível"
-          value={settings.level}
-          onChange={(e) =>
-            onUpdateSettings((prev) => ({ ...prev, level: e.target.value }))
-          }
-        >
-          <option>A1</option>
-          <option>A2</option>
-          <option>B1</option>
-          <option>B2</option>
-          <option>C1</option>
-        </select>
-
-        <select
-          aria-label="Tema"
-          value={settings.topic}
-          onChange={(e) =>
-            onUpdateSettings((prev) => ({ ...prev, topic: e.target.value }))
-          }
-        >
-          <option>Free conversation</option>
-          <option>Daily life</option>
-          <option>Travel</option>
-          <option>Work and career</option>
-          <option>Job interview</option>
-          <option>Movies and music</option>
-          <option>Tech and gaming</option>
-        </select>
+        </div>
       </div>
 
       <div id="chat" ref={chatScrollRef}>
@@ -1002,6 +1062,25 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
             onClick={() => setShowLatencyDebug((prev) => !prev)}
           >
             {showLatencyDebug ? '⚡ Ocultar latência' : '⚡ Painel de latência'}
+          </button>
+
+          <button
+            type="button"
+            className="btn"
+            style={{ border: 0, background: 'none', color: 'var(--mut)', fontSize: '12px' }}
+            onClick={handleCopyLog}
+            disabled={copyStatus !== 'idle'}
+          >
+            {copyStatus === 'copied' ? '✓ Copiado' : copyStatus === 'error' ? '✗ Falha' : 'Copiar log da sessão'}
+          </button>
+
+          <button
+            type="button"
+            className="btn"
+            style={{ border: 0, background: 'none', color: 'var(--mut)', fontSize: '12px' }}
+            onClick={handleExportLog}
+          >
+            Exportar .md
           </button>
         </div>
       </div>

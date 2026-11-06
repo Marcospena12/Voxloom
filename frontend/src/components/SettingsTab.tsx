@@ -658,6 +658,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             />
           </label>
           <label>
+            Nível CEFR
+            <select
+              value={settings.level}
+              onChange={(e) =>
+                onUpdateSettings((prev) => ({ ...prev, level: e.target.value }))
+              }
+            >
+              <option>A1</option>
+              <option>A2</option>
+              <option>B1</option>
+              <option>B2</option>
+              <option>C1</option>
+            </select>
+          </label>
+        </div>
+        <div className="two">
+          <label>
             Idioma do microfone
             <select
               value={settings.lang}

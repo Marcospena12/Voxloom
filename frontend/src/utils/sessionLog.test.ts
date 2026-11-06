@@ -29,6 +29,7 @@ const defaultSettings: Settings = {
   vadPositiveThreshold: 0.5,
   pronunciation: true,
   pronunciationMode: 'phoneme',
+  campaignHintFirst: false,
   debugLatency: false,
 };
 

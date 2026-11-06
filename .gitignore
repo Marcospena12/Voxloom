@@ -18,7 +18,9 @@ dist/
 *.sqlite
 *.sqlite3
 backend/models/
-backend/data/
+backend/data/*
+!backend/data/campaign/
+!backend/data/campaign/**
 *.bin
 *.onnx
 *.part

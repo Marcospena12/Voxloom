@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CampaignTab } from './components/CampaignTab';
 import { MaterialTab } from './components/MaterialTab';
 import { PracticeTab } from './components/PracticeTab';
 import { PronunciationPractice } from './components/PronunciationPractice';
@@ -49,6 +50,13 @@ export function App() {
           </button>
           <button
             type="button"
+            className={activeTab === 'campaign' ? 'on' : ''}
+            onClick={() => setActiveTab('campaign')}
+          >
+            Campanha
+          </button>
+          <button
+            type="button"
             className={activeTab === 'pronunciation' ? 'on' : ''}
             onClick={() => setActiveTab('pronunciation')}
           >
@@ -79,6 +87,8 @@ export function App() {
             notes={notes}
           />
         )}
+
+        {activeTab === 'campaign' && <CampaignTab settings={settings} />}
 
         {activeTab === 'pronunciation' && (
           <PronunciationPractice settings={settings} />

@@ -1,0 +1,74 @@
+{
+  "id": "phase-02",
+  "title": "Fase 2 - Passado simples",
+  "grammar": "Past simple",
+  "intro_pt": "Fase de teste do passado simples. Aqui você conta o que aconteceu ontem, no fim de semana ou no passado recente. Use verbos regulares com -ed e os irregulares que já conhece.",
+  "is_test": true,
+  "tasks": [
+    {
+      "id": "task-01",
+      "title": "Passado simples: primeiros passos",
+      "grammar": "Past simple: regular and common irregular verbs",
+      "intro_pt": "Fale de ações concluídas no passado. Verbos regulares recebem -ed (work -> worked). Alguns verbos são irregulares (go -> went, eat -> ate, wake -> woke).",
+      "questions": [
+        {
+          "id": "q-p2-t1-01",
+          "prompt": "What did you do yesterday?",
+          "target": "I ... yesterday (past simple)",
+          "model_answer": "I worked and studied English.",
+          "hint_pt": "Use o passado: verbos regulares com -ed."
+        },
+        {
+          "id": "q-p2-t1-02",
+          "prompt": "Where did you go last weekend?",
+          "target": "I went ...",
+          "model_answer": "I went to my parents' house.",
+          "hint_pt": "'Go' no passado é 'went'."
+        },
+        {
+          "id": "q-p2-t1-03",
+          "prompt": "Did you watch anything good last week?",
+          "target": "Yes, I did. / No, I didn't.",
+          "model_answer": "Yes, I did. I watched a series.",
+          "hint_pt": "Resposta curta com 'did' ou 'didn't'."
+        },
+        {
+          "id": "q-p2-t1-04",
+          "prompt": "What did you eat for dinner last night?",
+          "target": "I ate ...",
+          "model_answer": "I ate pasta with chicken.",
+          "hint_pt": "'Eat' no passado é 'ate'."
+        },
+        {
+          "id": "q-p2-t1-05",
+          "prompt": "Did you study English yesterday?",
+          "target": "Yes, I did. / No, I didn't.",
+          "model_answer": "Yes, I did. I studied for twenty minutes.",
+          "hint_pt": "Com 'did' na pergunta, o verbo fica base."
+        },
+        {
+          "id": "q-p2-t1-06",
+          "prompt": "Who did you talk to yesterday?",
+          "target": "I talked to ...",
+          "model_answer": "I talked to my friend.",
+          "hint_pt": "'Talk' no passado é 'talked'."
+        },
+        {
+          "id": "q-p2-t1-07",
+          "prompt": "What time did you wake up today?",
+          "target": "I woke up at ...",
+          "model_answer": "I woke up at seven.",
+          "hint_pt": "'Wake up' no passado é 'woke up'."
+        },
+        {
+          "id": "q-p2-t1-08",
+          "prompt": "Tell me one good thing that happened last week.",
+          "target": "Past simple narrative",
+          "model_answer": "I got a new job last week.",
+          "hint_pt": "Conte o que aconteceu usando o passado."
+        }
+      ]
+    }
+  ]
+}
+

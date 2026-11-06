@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from app.routers import llm, pronunciation, stt, tts
+from app.routers import campaign, llm, pronunciation, stt, tts
 from app.services.tts import warmup_kokoro
 
 
@@ -36,6 +36,7 @@ app.include_router(llm.router)
 app.include_router(stt.router)
 app.include_router(tts.router)
 app.include_router(pronunciation.router)
+app.include_router(campaign.router)
 
 
 @app.get("/api/health")

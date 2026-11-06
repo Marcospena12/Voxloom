@@ -1,0 +1,328 @@
+{
+  "id": "phase-01",
+  "title": "Fase 1 - Presente simples e verbo to be",
+  "grammar": "Present simple + verb to be",
+  "intro_pt": "Nesta fase você treina o presente simples e o verbo to be em situações do dia a dia. Responda com frases completas, no seu ritmo. O app ouve sua resposta, mostra a transcrição e avalia apenas a gramática.",
+  "tasks": [
+    {
+      "id": "task-01",
+      "title": "Verbo to be: quem eu sou",
+      "grammar": "Verb to be: am / is / are",
+      "intro_pt": "Use am, is e are para falar de identidade, idade, origem e estados. Lembre: idade em inglês usa to be (I am 30 years old).",
+      "questions": [
+        {
+          "id": "q-p1-t1-01",
+          "prompt": "Tell me your name and where you are from.",
+          "target": "I am ... I am from ...",
+          "model_answer": "I am Marco and I am from Brazil.",
+          "hint_pt": "Use 'I am' para o nome e 'I am from' para a origem."
+        },
+        {
+          "id": "q-p1-t1-02",
+          "prompt": "How old are you?",
+          "target": "I am ... years old.",
+          "model_answer": "I am 30 years old.",
+          "hint_pt": "Idade em inglês usa 'I am', nunca 'I have'."
+        },
+        {
+          "id": "q-p1-t1-03",
+          "prompt": "Where are you from?",
+          "target": "I am from ...",
+          "model_answer": "I am from Brazil.",
+          "hint_pt": "'I am from' + cidade ou país."
+        },
+        {
+          "id": "q-p1-t1-04",
+          "prompt": "Are you a student or do you work?",
+          "target": "I am a ... / I am not a ...",
+          "model_answer": "I am not a student. I work as a designer.",
+          "hint_pt": "Responda com 'I am' ou 'I am not'."
+        },
+        {
+          "id": "q-p1-t1-05",
+          "prompt": "Is your city big or small?",
+          "target": "It is ...",
+          "model_answer": "It is big and very busy.",
+          "hint_pt": "Para cidade, use 'it is'."
+        },
+        {
+          "id": "q-p1-t1-06",
+          "prompt": "Are you tired today?",
+          "target": "Yes, I am. / No, I am not.",
+          "model_answer": "No, I am not. I am fine.",
+          "hint_pt": "Respostas curtas: 'Yes, I am' ou 'No, I am not'."
+        },
+        {
+          "id": "q-p1-t1-07",
+          "prompt": "Who is your best friend?",
+          "target": "He is / She is ...",
+          "model_answer": "She is my best friend from school.",
+          "hint_pt": "Para uma pessoa, use 'he is' ou 'she is'."
+        },
+        {
+          "id": "q-p1-t1-08",
+          "prompt": "Are your parents from the same city?",
+          "target": "Yes, they are. / No, they are not.",
+          "model_answer": "Yes, they are. They are from Sao Paulo.",
+          "hint_pt": "Para 'parents', use 'they are'."
+        }
+      ]
+    },
+    {
+      "id": "task-02",
+      "title": "Presente simples: rotinas",
+      "grammar": "Present simple affirmative (I/you/we/they + he/she/it -s)",
+      "intro_pt": "Fale de rotinas e fatos do dia a dia com o presente simples. Com he, she e it, o verbo ganha -s.",
+      "questions": [
+        {
+          "id": "q-p1-t2-01",
+          "prompt": "What do you do in the morning?",
+          "target": "I ... (present simple)",
+          "model_answer": "I wake up early and drink coffee.",
+          "hint_pt": "Use o verbo no presente, sem 'to'."
+        },
+        {
+          "id": "q-p1-t2-02",
+          "prompt": "What does your mother do on weekends?",
+          "target": "She ... + s",
+          "model_answer": "She visits her friends and cooks.",
+          "hint_pt": "Com 'she', adicione -s ao verbo."
+        },
+        {
+          "id": "q-p1-t2-03",
+          "prompt": "Where do you live?",
+          "target": "I live in ...",
+          "model_answer": "I live in a small apartment.",
+          "hint_pt": "'Live' fica igual com 'I'."
+        },
+        {
+          "id": "q-p1-t2-04",
+          "prompt": "How does your best friend go to work?",
+          "target": "He/She goes ...",
+          "model_answer": "He goes to work by bus.",
+          "hint_pt": "'Go' vira 'goes' com he, she ou it."
+        },
+        {
+          "id": "q-p1-t2-05",
+          "prompt": "What do you usually eat for lunch?",
+          "target": "I usually ...",
+          "model_answer": "I usually eat rice and beans.",
+          "hint_pt": "Coloque o advérbio antes do verbo principal."
+        },
+        {
+          "id": "q-p1-t2-06",
+          "prompt": "What does your father like?",
+          "target": "He likes ...",
+          "model_answer": "He likes football and old movies.",
+          "hint_pt": "Com he, she ou it, o verbo ganha -s: likes."
+        },
+        {
+          "id": "q-p1-t2-07",
+          "prompt": "How do you relax after work?",
+          "target": "I ...",
+          "model_answer": "I listen to music and watch series.",
+          "hint_pt": "Use o presente simples para rotinas."
+        },
+        {
+          "id": "q-p1-t2-08",
+          "prompt": "What do your friends do on Sundays?",
+          "target": "They ...",
+          "model_answer": "They meet at the park and play football.",
+          "hint_pt": "Com 'they', o verbo fica sem -s."
+        }
+      ]
+    },
+    {
+      "id": "task-03",
+      "title": "Presente simples: negativo",
+      "grammar": "Present simple negative: don't / doesn't",
+      "intro_pt": "Para negar no presente, use don't (I, you, we, they) ou doesn't (he, she, it) antes do verbo base. O verbo não recebe -s depois de doesn't.",
+      "questions": [
+        {
+          "id": "q-p1-t3-01",
+          "prompt": "Tell me something you don't like.",
+          "target": "I don't ...",
+          "model_answer": "I don't like waking up early.",
+          "hint_pt": "Use 'don't' antes do verbo."
+        },
+        {
+          "id": "q-p1-t3-02",
+          "prompt": "What doesn't your best friend like?",
+          "target": "He/She doesn't ...",
+          "model_answer": "She doesn't like spicy food.",
+          "hint_pt": "Com he, she ou it, use 'doesn't' e o verbo sem -s."
+        },
+        {
+          "id": "q-p1-t3-03",
+          "prompt": "Do you drink coffee every day?",
+          "target": "Yes, I do. / No, I don't.",
+          "model_answer": "No, I don't. I drink tea.",
+          "hint_pt": "Resposta curta: 'No, I don't'."
+        },
+        {
+          "id": "q-p1-t3-04",
+          "prompt": "Does your family watch TV in the evening?",
+          "target": "Yes, they do. / No, they don't.",
+          "model_answer": "Yes, they do. They watch the news.",
+          "hint_pt": "Com 'your family', use 'they' na resposta."
+        },
+        {
+          "id": "q-p1-t3-05",
+          "prompt": "What don't you do on weekends?",
+          "target": "I don't ...",
+          "model_answer": "I don't work on weekends.",
+          "hint_pt": "'Don't' + verbo base."
+        },
+        {
+          "id": "q-p1-t3-06",
+          "prompt": "Does your city have a good beach?",
+          "target": "Yes, it does. / No, it doesn't.",
+          "model_answer": "No, it doesn't. It is far from the sea.",
+          "hint_pt": "Para cidade, use 'it does' ou 'it doesn't'."
+        },
+        {
+          "id": "q-p1-t3-07",
+          "prompt": "Tell me about a food you don't eat.",
+          "target": "I don't eat ...",
+          "model_answer": "I don't eat fish.",
+          "hint_pt": "Uma negação simples com 'don't'."
+        },
+        {
+          "id": "q-p1-t3-08",
+          "prompt": "What doesn't your mother do on Sundays?",
+          "target": "She doesn't ...",
+          "model_answer": "She doesn't work on Sundays.",
+          "hint_pt": "'Doesn't' já carrega o -s; o verbo fica base."
+        }
+      ]
+    },
+    {
+      "id": "task-04",
+      "title": "Presente simples: perguntas",
+      "grammar": "Present simple questions: Do / Does",
+      "intro_pt": "Perguntas no presente começam com Do (I, you, we, they) ou Does (he, she, it) antes do sujeito. Com o verbo to be, a pergunta começa com am, is ou are.",
+      "questions": [
+        {
+          "id": "q-p1-t4-01",
+          "prompt": "Ask me where I live.",
+          "target": "Where do you live?",
+          "model_answer": "Where do you live?",
+          "hint_pt": "Pergunta: 'Where do you ...?'"
+        },
+        {
+          "id": "q-p1-t4-02",
+          "prompt": "Ask me what I do for work.",
+          "target": "What do you do?",
+          "model_answer": "What do you do for work?",
+          "hint_pt": "'Do you' vem antes do verbo."
+        },
+        {
+          "id": "q-p1-t4-03",
+          "prompt": "Ask me if I like coffee.",
+          "target": "Do you like ...?",
+          "model_answer": "Do you like coffee?",
+          "hint_pt": "Comece com 'Do you'."
+        },
+        {
+          "id": "q-p1-t4-04",
+          "prompt": "Ask me when I wake up.",
+          "target": "When do you wake up?",
+          "model_answer": "When do you wake up?",
+          "hint_pt": "Palavra de pergunta + do + sujeito + verbo."
+        },
+        {
+          "id": "q-p1-t4-05",
+          "prompt": "Ask me about my favorite food.",
+          "target": "What is your favorite food?",
+          "model_answer": "What is your favorite food?",
+          "hint_pt": "Com to be, a pergunta começa com 'What is'."
+        },
+        {
+          "id": "q-p1-t4-06",
+          "prompt": "Ask me if I have brothers or sisters.",
+          "target": "Do you have ...?",
+          "model_answer": "Do you have brothers or sisters?",
+          "hint_pt": "Use 'Do you have'."
+        },
+        {
+          "id": "q-p1-t4-07",
+          "prompt": "Ask me where my parents live.",
+          "target": "Where do your parents live?",
+          "model_answer": "Where do your parents live?",
+          "hint_pt": "'Your parents' equivale a 'they', use 'do'."
+        },
+        {
+          "id": "q-p1-t4-08",
+          "prompt": "Ask me why I study English.",
+          "target": "Why do you study English?",
+          "model_answer": "Why do you study English?",
+          "hint_pt": "Comece com 'Why do you'."
+        }
+      ]
+    },
+    {
+      "id": "task-05",
+      "title": "Presente simples: hábitos e frequência",
+      "grammar": "Present simple + adverbs of frequency",
+      "intro_pt": "Combine o presente simples com advérbios de frequência (always, usually, often, sometimes, never) para falar de hábitos.",
+      "questions": [
+        {
+          "id": "q-p1-t5-01",
+          "prompt": "Describe your normal weekday.",
+          "target": "Present simple + frequency",
+          "model_answer": "I usually wake up at seven and start work at nine.",
+          "hint_pt": "Use advérbios como 'usually' e 'always'."
+        },
+        {
+          "id": "q-p1-t5-02",
+          "prompt": "How often do you exercise?",
+          "target": "I ... every ... / twice a week",
+          "model_answer": "I exercise twice a week.",
+          "hint_pt": "Frequência: 'every day', 'twice a week'."
+        },
+        {
+          "id": "q-p1-t5-03",
+          "prompt": "What does your family usually do on Sundays?",
+          "target": "They usually ...",
+          "model_answer": "They usually have lunch together.",
+          "hint_pt": "O advérbio vem antes do verbo principal."
+        },
+        {
+          "id": "q-p1-t5-04",
+          "prompt": "Tell me about a habit you want to change.",
+          "target": "I ... too often",
+          "model_answer": "I drink coffee too often.",
+          "hint_pt": "Fale de um hábito com o presente simples."
+        },
+        {
+          "id": "q-p1-t5-05",
+          "prompt": "How often does your best friend call you?",
+          "target": "He/She ...",
+          "model_answer": "She calls me every day.",
+          "hint_pt": "Com he, she ou it, o verbo ganha -s."
+        },
+        {
+          "id": "q-p1-t5-06",
+          "prompt": "Do you always have breakfast?",
+          "target": "Yes, I do. / No, I don't.",
+          "model_answer": "No, I don't. I only drink coffee.",
+          "hint_pt": "O advérbio vem antes do verbo principal."
+        },
+        {
+          "id": "q-p1-t5-07",
+          "prompt": "What do you never do in the morning?",
+          "target": "I never ...",
+          "model_answer": "I never watch TV in the morning.",
+          "hint_pt": "'Never' vem antes do verbo."
+        },
+        {
+          "id": "q-p1-t5-08",
+          "prompt": "Describe a typical Saturday in three sentences.",
+          "target": "Mixed present simple",
+          "model_answer": "I sleep late. I have lunch with my family. In the evening, I watch a movie.",
+          "hint_pt": "Use o presente simples e conecte as ideias."
+        }
+      ]
+    }
+  ]
+}

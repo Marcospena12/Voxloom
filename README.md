@@ -2,7 +2,7 @@
 
 Tutor de inglês por voz com interface minimalista e foco em conversação fluida e natural.
 
-## Arquitetura Atual (Marco 5)
+## Arquitetura Atual
 
 O Speakly é um monorepo local com frontend React e backend FastAPI.
 
@@ -14,6 +14,15 @@ O Speakly é um monorepo local com frontend React e backend FastAPI.
 - **Pré-síntese de Frases:** enquanto uma frase toca, a próxima já é enviada para o Kokoro.
 - **Medidor de Latência (Debug):** separa VAD → STT → TTFT → primeira frase → primeiro áudio.
 - **Captura Anti-eco:** `echoCancellation`, `noiseSuppression` e `autoGainControl` ativados no microfone.
+- **Praticar Simplificada:** a tela de conversa tem apenas a escolha de tema (Conversa livre, Cotidiano, Viagem, Comida, Filmes e séries, Games e tecnologia, Trabalho, Planos de fim de semana). O nível CEFR e o perfil ficam em Configurações; o nível e o tema continuam alimentando o prompt da professora.
+- **Log da Sessão:** botões para copiar ou exportar a conversa em Markdown, com modelo, nível, tema, latências, confiança do STT, pronúncia e interrupções.
+- **Campanha de Gramática:** aba nova com fases → tarefas → perguntas.
+  - A professora lê a pergunta, o aluno responde por voz (VAD + Whisper) ou por texto, e a transcrição fica editável antes do envio.
+  - Um juiz LLM separado avalia apenas a gramática em JSON (`correct`, `on_topic`, `corrected`, `error_pt`), com temperatura baixa, JSON mode e `/no_think`.
+  - Até 3 tentativas por pergunta; respostas fora do tema repetem a pergunta sem contar tentativa; JSON inválido é repetido uma vez e depois pede nova fala sem penalidade.
+  - Erros vão para uma fila de revisão local, preparada para o SRS do Marco 6.
+  - Fim da tarefa mostra acertos de primeira, estrelas (3★ com 7/8, 2★ com 5/8, 1★ por concluir) e lista de erros; a próxima tarefa/fase é desbloqueada em sequência.
+  - Progresso em `localStorage` (`campaignProgress`); configuração opcional (desligada) para a primeira tentativa errada mostrar só a dica.
 - **Pronúncia em Duas Camadas:**
   - **Camada 1 (Whisper):** palavras com baixa confiança ficam com sublinhado pontilhado discreto. O popover mostra IPA via eSpeak e permite ouvir a palavra isolada, sem interromper a professora.
   - **Camada 2 (Fonemas):** a mesma gravação é avaliada de forma assíncrona pelo modelo acústico. Quando o resultado chega, ele substitui a Camada 1 naquelas palavras e mostra pontuação, IPA esperado/ouvido e dicas em português. Falhas são silenciosas: a Camada 1 continua funcionando.
@@ -35,6 +44,8 @@ O Speakly é um monorepo local com frontend React e backend FastAPI.
   - Detecção de padrões: `th_voiceless`, `th_voiced`, `epenthetic_vowel`, `ed_ending`, `ship_sheep`, `h_initial` e `final_r`.
   - Áudio máximo de 20 s; respostas de baixa confiança são descartadas para não gerar falso feedback.
 - **Memória de Pronúncia:** `backend/data/pronunciation_memory.json` (schema v1, escrita atômica) registra palavra, categoria, contagem, última ocorrência, média de score e exemplos. Base para o Marco 6.
+- **Conteúdo da Campanha:** arquivos versionados em `backend/data/campaign/phase-*.json`. O loader valida campos obrigatórios, 5 tarefas por fase (exceto fases `is_test`), 8 perguntas por tarefa e IDs únicos antes de servir a API.
+- **API da Campanha:** `GET /api/campaign/phases` devolve fases, tarefas e perguntas já validados.
 
 ### Scripts
 
@@ -138,6 +149,62 @@ Exemplo de resposta de `/assess`:
 
 ---
 
+## API e Conteúdo da Campanha
+
+- `GET /api/campaign/phases` — retorna as fases, tarefas e perguntas validadas.
+- O juiz não tem endpoint próprio: o frontend usa o proxy `POST /api/llm/chat/completions` em uma chamada separada, `temperature: 0.1`, `response_format: { "type": "json_object" }` e `/no_think` quando o provedor não é OpenAI.
+
+Formato de uma fase (resumo):
+
+```json
+{
+  "id": "phase-01",
+  "title": "Fase 1 - Presente simples e verbo to be",
+  "grammar": "Present simple + verb to be",
+  "intro_pt": "Texto curto em português.",
+  "tasks": [
+    {
+      "id": "task-01",
+      "title": "Verbo to be: quem eu sou",
+      "grammar": "Verb to be: am / is / are",
+      "intro_pt": "Explicação curta em português.",
+      "questions": [
+        {
+          "id": "q-p1-t1-01",
+          "prompt": "Tell me your name and where you are from.",
+          "target": "I am ... I am from ...",
+          "model_answer": "I am Marco and I am from Brazil.",
+          "hint_pt": "Use 'I am' para o nome e 'I am from' para a origem."
+        }
+      ]
+    }
+  ]
+}
+```
+
+Regras do juiz:
+
+- Aceita qualquer resposta gramaticalmente correta que responda à pergunta, não apenas `model_answer`.
+- Ignora maiúsculas, pontuação, contrações e prováveis artefatos de STT.
+- Julga gramática e escolha de palavra; não julga pronúncia, sotaque, estilo ou conteúdo.
+- `on_topic` é sobre o assunto, não sobre a gramática: erros de tempo verbal continuam `on_topic: true`.
+- `corrected` traz a frase com correção mínima; `error_pt` traz uma dica curta em português.
+- Resposta inválida do juiz é tentada uma segunda vez; se continuar inválida, o app pede para repetir sem contar tentativa.
+
+### Fase 1 (completa)
+
+1. Verbo to be: identidade, idade, origem e estados.
+2. Presente simples afirmativo, incluindo he/she/it + -s.
+3. Presente simples negativo com `don't` / `doesn't`.
+4. Presente simples em perguntas com `Do` / `Does`.
+5. Presente simples com advérbios de frequência.
+
+### Fase 2 (teste)
+
+- Uma tarefa de passado simples, com 8 perguntas, marcada com `"is_test": true`.
+
+---
+
 ## Testes e Validação
 
 ### Backend (pytest)
@@ -146,6 +213,8 @@ Exemplo de resposta de `/assess`:
 cd backend
 ..\.venv\Scripts\python.exe -m pytest
 ```
+
+Inclui `test_campaign.py`: schema das fases, contagem de tarefas/perguntas, IDs únicos e endpoint.
 
 ### Frontend (vitest + lint + build)
 
@@ -156,15 +225,28 @@ npm run lint
 npm run build
 ```
 
+Inclui `campaign.test.ts` (máquina de estados, limite de 3 tentativas, modo dica, estrelas, desbloqueio sequencial e merge da fila de revisão) e `services/campaign.test.ts` (JSON do juiz, retry e `/no_think`).
+
+### Checklist manual da Campanha
+
+1. Abra a aba **Campanha** e confirme que só a primeira tarefa está liberada.
+2. Responda uma pergunta corretamente e confirme a confirmação curta seguida da próxima pergunta.
+3. Responda errado e confirme a fala `Not quite. You can say: <corrected>. Let's try again.` e a repetição da mesma pergunta.
+4. Erre três vezes e confirme a resposta-modelo, o avanço e o item na fila de revisão.
+5. Complete uma tarefa e confirme estrelas, lista de erros e desbloqueio da próxima.
+6. Recarregue a página e confirme que o progresso persistiu em `localStorage`.
+
 ---
 
 ## Limitações Conhecidas
 
 - O Whisper tende a normalizar a pronúncia; a Camada 1 é um indício, não uma avaliação precisa.
+- **O STT também pode apagar erros de gramática.** No teste de risco com áudio do próprio Kokoro, `"I goed to school"` foi transcrito como `"I go to school"` (erro perdido), enquanto `"She don't like coffee"` foi preservado. Por isso a Campanha mostra a transcrição editável, recomenda o modo texto e oferece o botão **Prefiro digitar** antes de enviar ao juiz.
 - A Camada 2 é mais confiável no modo prática, onde o texto-alvo é conhecido. Na conversa, a referência é o transcript do Whisper.
 - O modelo multilíngue pode emitir fonemas de outros idiomas em áudios ambíguos; nesses casos a avaliação é descartada por baixa confiança.
 - O lv-60 é mais preciso que o xlsr-53 para `worked` e `car`, mas exige a exportação local opcional.
 - A memória atual é JSON local; o Marco 6 migra para SQLite/SRS.
+- O progresso da Campanha fica em `localStorage`; a fila de revisão ainda não tem tela nem agendamento SRS.
 
 ---
 
@@ -175,6 +257,7 @@ npm run build
 - [x] **Marco 3:** Kokoro TTS local, vozes, velocidade, cache LRU e fallback para o navegador.
 - [x] **Marco 4:** Conversa hands-free, barge-in anti-eco, histórico truncado, pré-síntese e medidor de latência.
 - [x] **Marco 5:** Pronúncia em duas camadas (Whisper + fonemas), aba de prática, memória JSON e dicas PT-BR.
+- [x] **Praticar simplificada + Campanha:** temas rápidos na conversa, nível em Configurações, log exportável e campanha de gramática com juiz LLM, estrelas e desbloqueio (base para o SRS).
 - [ ] **Marco 6:** Memória do aluno com SQLite (erros recorrentes) e SRS adaptativo.
 - [ ] **Marco 7:** RAG local para materiais via embeddings locais (Ollama).
 - [ ] **Marco 8:** Testes ponta a ponta, tratamento de erros amigável e empacotamento.

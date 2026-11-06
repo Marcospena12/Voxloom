@@ -688,6 +688,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </label>
         </div>
 
+        <h2>Campanha</h2>
+        <label style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            style={{ width: 'auto' }}
+            checked={settings.campaignHintFirst}
+            onChange={(e) =>
+              onUpdateSettings((prev) => ({
+                ...prev,
+                campaignHintFirst: e.target.checked,
+              }))
+            }
+          />
+          Na primeira tentativa errada, mostrar apenas a dica (sem revelar a
+          correção)
+        </label>
+
         <h2>Depuração e Diagnóstico</h2>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
           <input

@@ -1,4 +1,9 @@
-export type TabType = 'practice' | 'pronunciation' | 'material' | 'settings';
+export type TabType =
+  | 'practice'
+  | 'campaign'
+  | 'pronunciation'
+  | 'material'
+  | 'settings';
 
 export type ProviderType = 'ollama' | 'lmstudio' | 'openai' | 'custom';
 
@@ -91,6 +96,8 @@ export interface Settings {
   // Pronúncia Marco 5
   pronunciation: boolean;
   pronunciationMode: PronunciationMode;
+  // Campanha
+  campaignHintFirst: boolean;
   // Debug / Latency Marco 4
   debugLatency: boolean;
 }
@@ -122,4 +129,70 @@ export interface ChatMessage {
   createdAt?: number;
   latency?: LatencyBreakdown;
   interrupted?: boolean;
+}
+
+export interface CampaignQuestion {
+  id: string;
+  prompt: string;
+  target: string;
+  model_answer: string;
+  hint_pt: string;
+}
+
+export interface CampaignTask {
+  id: string;
+  title: string;
+  grammar: string;
+  intro_pt: string;
+  questions: CampaignQuestion[];
+}
+
+export interface CampaignPhase {
+  id: string;
+  title: string;
+  grammar: string;
+  intro_pt: string;
+  is_test?: boolean;
+  tasks: CampaignTask[];
+}
+
+export interface JudgeResult {
+  correct: boolean;
+  on_topic: boolean;
+  corrected: string;
+  error_pt: string;
+}
+
+export interface CampaignTaskProgress {
+  stars: number;
+  bestFirstTry: number;
+  completedAt?: number;
+}
+
+export interface CampaignProgress {
+  version: 1;
+  tasks: Record<string, CampaignTaskProgress>;
+  reviewQueue: string[];
+}
+
+export type CampaignAttemptAction =
+  | 'accept'
+  | 'retry'
+  | 'hint'
+  | 'reveal'
+  | 'repeat'
+  | 'ask-repeat';
+
+export interface CampaignAttemptDecision {
+  action: CampaignAttemptAction;
+  attempts: number;
+  showAnswer: boolean;
+}
+
+export interface CampaignErrorEntry {
+  questionId: string;
+  prompt: string;
+  studentAnswer: string;
+  corrected: string;
+  errorPt: string;
 }

@@ -67,6 +67,31 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const copyTimeoutRef = useRef<number | null>(null);
 
+  const settingsRef = useRef(settings);
+  const notesRef = useRef(notes);
+  const messagesRef = useRef(messages);
+  const sendUserMessageRef = useRef<
+    | ((
+        text: string,
+        confidence?: number | null,
+        words?: WordConfidence[],
+        audioBlob?: Blob
+      ) => void)
+    | null
+  >(null);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    notesRef.current = notes;
+  }, [notes]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const liveRef = useRef<boolean>(false);
   const busyRef = useRef<boolean>(false);
   const genRef = useRef<number>(0);
@@ -174,27 +199,11 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     };
   }, []);
 
-  const handleOrbClick = () => {
-    if (liveRef.current || busyRef.current) {
-      stopAll();
-      return;
-    }
-
-    liveRef.current = true;
-    if (messages.length === 0) {
-      const initialPrompt =
-        '(The student just joined. Greet them warmly in English in one or two sentences and ask an engaging opening question in English to start the conversation.)';
-      triggerAssistantResponse(initialPrompt, []);
-    } else {
-      startListening();
-    }
-  };
-
   const startListening = async () => {
     clearDebounceTimer();
     stopAudio();
 
-    if (settings.stt === 'local') {
+    if (settingsRef.current.stt === 'local') {
       await startLocalVadListening();
     } else {
       startBrowserRecognition();
@@ -240,7 +249,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     try {
       if (!vadControllerRef.current) {
         const { createVadListener } = await import('../services/vad');
-        const vad = await createVadListener(settings, {
+        const vad = await createVadListener(settingsRef.current, {
           onSpeechStart: () => {
             clearDebounceTimer();
 
@@ -273,7 +282,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
             setInterim('Transcrevendo…');
 
             try {
-              const res = await transcribeAudio(audioBlob, settings);
+              const res = await transcribeAudio(audioBlob, settingsRef.current);
               const tSttEnd = performance.now();
               latencyTimestampsRef.current.sttEnd = tSttEnd;
 
@@ -284,7 +293,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
                 if (pendingSpeechRef.current) {
                   const finalUtterance = pendingSpeechRef.current;
                   pendingSpeechRef.current = null;
-                  sendUserMessage(
+                  sendUserMessageRef.current?.(
                     finalUtterance.text,
                     undefined,
                     finalUtterance.words
@@ -315,17 +324,22 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
                 const waitTime = Math.max(
                   400,
-                  settings.vadExtendedSilenceMs - settings.vadBaseSilenceMs
+                  settingsRef.current.vadExtendedSilenceMs -
+                    settingsRef.current.vadBaseSilenceMs
                 );
                 debounceTimerRef.current = window.setTimeout(() => {
                   if (pendingSpeechRef.current && liveRef.current && !busyRef.current) {
                     const toSend = pendingSpeechRef.current;
                     pendingSpeechRef.current = null;
-                    sendUserMessage(toSend.text, undefined, toSend.words);
+                    sendUserMessageRef.current?.(
+                      toSend.text,
+                      undefined,
+                      toSend.words
+                    );
                   }
                 }, waitTime);
               } else {
-                sendUserMessage(
+                sendUserMessageRef.current?.(
                   fullText,
                   undefined,
                   fullWords,
@@ -392,7 +406,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
     const rec = new SpeechRecognition();
     recognitionRef.current = rec;
-    rec.lang = settings.lang || 'en-US';
+    rec.lang = settingsRef.current.lang || 'en-US';
     rec.interimResults = true;
 
     let finalChunk = '';
@@ -455,15 +469,15 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
       const isInc = isIncompletePhrase(currentText);
       const delay = isInc
-        ? settings.vadExtendedSilenceMs || 1500
-        : settings.vadBaseSilenceMs || 800;
+        ? settingsRef.current.vadExtendedSilenceMs || 1500
+        : settingsRef.current.vadBaseSilenceMs || 800;
 
       clearDebounceTimer();
       debounceTimerRef.current = window.setTimeout(() => {
         if (liveRef.current && !busyRef.current && accumulatedBrowserTextRef.current) {
           const toSend = accumulatedBrowserTextRef.current;
           accumulatedBrowserTextRef.current = '';
-          sendUserMessage(toSend, confidence);
+          sendUserMessageRef.current?.(toSend, confidence);
         }
       }, delay);
 
@@ -519,58 +533,15 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
   };
 
-  const sendUserMessage = (
-    text: string,
-    confidence?: number | null,
-    words?: WordConfidence[],
-    audioBlob?: Blob
-  ) => {
-    const trimmed = text.trim();
-    if (!trimmed || busyRef.current) return;
-
-    clearDebounceTimer();
-    accumulatedBrowserTextRef.current = '';
-    pendingSpeechRef.current = null;
-    setInterim('');
-
-    const shouldAssess = Boolean(
-      audioBlob &&
-        settings.pronunciation &&
-        settings.pronunciationMode === 'phoneme'
-    );
-    const sttConfidence = resolveSttConfidence(confidence, words);
-
-    const userMsg: ChatMessage = {
-      id: generateMessageId(),
-      role: 'user',
-      sayText: trimmed,
-      words: words && words.length > 0 ? words : undefined,
-      meta:
-        sttConfidence !== undefined
-          ? `clareza da fala: ${Math.round(sttConfidence * 100)}%`
-          : undefined,
-      pronunciationPending: shouldAssess,
-      sttConfidence,
-      createdAt: Date.now(),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    if (shouldAssess && audioBlob) {
-      void assessUserPronunciation(userMsg.id, audioBlob, trimmed);
-    }
-    triggerAssistantResponse(
-      trimmed,
-      [...messages, userMsg],
-      sttConfidence ?? null
-    );
-  };
-
   const triggerAssistantResponse = async (
     userText: string,
     historySnapshot: ChatMessage[],
     sttConfidence?: number | null,
     topicOverride?: string
   ) => {
+    const turnSettings = settingsRef.current;
+    const turnNotes = notesRef.current;
+
     busyRef.current = true;
     setOrbState('thinking');
     const gen = ++genRef.current;
@@ -597,7 +568,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     const enqueueAudio = (sentence: string, nextSentenceToPreload?: string) => {
       // Pre-synthesize the next sentence in the background while this one plays
       if (nextSentenceToPreload) {
-        prefetchSentenceAudio(nextSentenceToPreload, settings);
+        prefetchSentenceAudio(nextSentenceToPreload, turnSettings);
       }
 
       audioQueueRef.current = audioQueueRef.current
@@ -605,7 +576,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
           if (gen === genRef.current) {
             return speak(
               sentence,
-              settings,
+              turnSettings,
               (warning) => {
                 setInterim(warning);
               },
@@ -674,9 +645,9 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
     try {
       const promptSettings = topicOverride
-        ? { ...settings, topic: topicOverride }
-        : settings;
-      const systemPrompt = buildSystemPrompt(promptSettings, notes);
+        ? { ...turnSettings, topic: topicOverride }
+        : turnSettings;
+      const systemPrompt = buildSystemPrompt(promptSettings, turnNotes);
       const history: ChatMessagePayload[] = historySnapshot.slice(-20).map((m) => ({
         role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
         content: m.rawText || m.sayText,
@@ -700,7 +671,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
 
       await streamChatCompletion(
         conversationHistory,
-        settings,
+        turnSettings,
         ac.signal,
         (delta) => {
           if (gen !== genRef.current) return;
@@ -806,8 +777,73 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     }
   };
 
+  const sendUserMessage = (
+    text: string,
+    confidence?: number | null,
+    words?: WordConfidence[],
+    audioBlob?: Blob
+  ) => {
+    const trimmed = text.trim();
+    if (!trimmed || busyRef.current) return;
+
+    clearDebounceTimer();
+    accumulatedBrowserTextRef.current = '';
+    pendingSpeechRef.current = null;
+    setInterim('');
+
+    const shouldAssess = Boolean(
+      audioBlob &&
+        settingsRef.current.pronunciation &&
+        settingsRef.current.pronunciationMode === 'phoneme'
+    );
+    const sttConfidence = resolveSttConfidence(confidence, words);
+
+    const userMsg: ChatMessage = {
+      id: generateMessageId(),
+      role: 'user',
+      sayText: trimmed,
+      words: words && words.length > 0 ? words : undefined,
+      meta:
+        sttConfidence !== undefined
+          ? `clareza da fala: ${Math.round(sttConfidence * 100)}%`
+          : undefined,
+      pronunciationPending: shouldAssess,
+      sttConfidence,
+      createdAt: Date.now(),
+    };
+
+    const nextHistory = [...messagesRef.current, userMsg];
+    messagesRef.current = nextHistory;
+    setMessages(nextHistory);
+    if (shouldAssess && audioBlob) {
+      void assessUserPronunciation(userMsg.id, audioBlob, trimmed);
+    }
+    triggerAssistantResponse(trimmed, nextHistory, sttConfidence ?? null);
+  };
+
+  useEffect(() => {
+    sendUserMessageRef.current = sendUserMessage;
+  });
+
+  const handleOrbClick = () => {
+    if (liveRef.current || busyRef.current) {
+      stopAll();
+      return;
+    }
+
+    liveRef.current = true;
+    if (messages.length === 0) {
+      const initialPrompt =
+        '(The student just joined. Greet them warmly in English in one or two sentences and ask an engaging opening question in English to start the conversation.)';
+      triggerAssistantResponse(initialPrompt, []);
+    } else {
+      startListening();
+    }
+  };
+
   const handleResetConversation = () => {
     stopAll();
+    messagesRef.current = [];
     setMessages([]);
     setLastLatency(null);
     setLatencyHistory([]);

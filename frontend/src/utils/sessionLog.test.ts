@@ -61,7 +61,7 @@ describe('buildSessionLog', () => {
 
   it('includes header with required fields', () => {
     const log = buildSessionLog({ messages: [], settings });
-    expect(log).toContain('# Log da sessão — Speakly');
+    expect(log).toContain('# Log da sessão — VoxLoom');
     expect(log).toContain('**Modelo de LLM:** qwen3:8b');
     expect(log).toContain('**Modelo de STT:** large-v3-turbo');
     expect(log).toContain('**Voz do TTS:** af_heart');

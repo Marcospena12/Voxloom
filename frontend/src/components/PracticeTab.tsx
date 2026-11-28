@@ -881,7 +881,7 @@ export const PracticeTab: React.FC<PracticeTabProps> = ({
     const stamp = new Date().toISOString().slice(0, 10);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `speakly-sessao-${stamp}.md`;
+    a.download = `voxloom-sessao-${stamp}.md`;
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();

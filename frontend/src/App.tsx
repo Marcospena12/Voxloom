@@ -39,7 +39,7 @@ export function App() {
   return (
     <div className="app-container">
       <header>
-        <h1>Speakly</h1>
+        <h1>VoxLoom</h1>
         <nav>
           <button
             type="button"

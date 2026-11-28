@@ -131,7 +131,7 @@ export function buildSessionLog({ messages, settings, generatedAt = new Date() }
 
   // Header
   const header = [
-    '# Log da sessão — Speakly',
+    '# Log da sessão — VoxLoom',
     '',
     `- **Data:** ${formatDateTime(generatedAt)}`,
     `- **Modelo de LLM:** ${getLlmModel(settings)}`,

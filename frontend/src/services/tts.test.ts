@@ -3,10 +3,10 @@ import { extractSentences } from '../utils/parser';
 
 describe('TTS Sentence Queue & Cache logic', () => {
   it('splits streaming chunks by sentence boundary for immediate speech playback', () => {
-    const rawAiText = 'Hello there! Welcome to Speakly. Today we are practicing speaking.';
+    const rawAiText = 'Hello there! Welcome to VoxLoom. Today we are practicing speaking.';
     const pass1 = extractSentences(rawAiText, 0, false);
 
-    expect(pass1.sentences).toEqual(['Hello there!', 'Welcome to Speakly.']);
+    expect(pass1.sentences).toEqual(['Hello there!', 'Welcome to VoxLoom.']);
     expect(pass1.nextIndex).toBeGreaterThan(0);
 
     const pass2 = extractSentences(rawAiText, pass1.nextIndex, true);

@@ -7,7 +7,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-logger = logging.getLogger("speakly.pronunciation.memory")
+logger = logging.getLogger("voxloom.pronunciation.memory")
 
 SCHEMA_VERSION = 1
 MAX_ENTRIES = 200

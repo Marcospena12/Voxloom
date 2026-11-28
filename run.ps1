@@ -1,4 +1,4 @@
-# Speakly - Start Script (Windows PowerShell)
+# VoxLoom - Start Script (Windows PowerShell)
 param(
     [switch]$SkipPronunciationModel
 )
@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 $ProjectRoot = $PSScriptRoot
 
-Write-Host "=== Iniciando Speakly ===" -ForegroundColor Cyan
+Write-Host "=== Iniciando VoxLoom ===" -ForegroundColor Cyan
 
 # 1. Configurar Backend (.venv)
 $VenvPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
@@ -87,7 +87,7 @@ if ($SkipPronunciation) {
 
 # 3. Subir Backend em segundo plano / nova janela
 Write-Host "[3/3] Iniciando Backend FastAPI (http://127.0.0.1:8000)..." -ForegroundColor Cyan
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectRoot'; Write-Host '--- Speakly Backend (Port 8000) ---' -ForegroundColor Cyan; & '$VenvPython' -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectRoot'; Write-Host '--- VoxLoom Backend (Port 8000) ---' -ForegroundColor Cyan; & '$VenvPython' -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload"
 
 Write-Host "Iniciando Frontend Vite (http://localhost:5173)..." -ForegroundColor Cyan
 Push-Location (Join-Path $ProjectRoot "frontend")

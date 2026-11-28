@@ -4,7 +4,7 @@ import sys
 import threading
 from typing import Dict, List, Tuple
 
-logger = logging.getLogger("speakly.espeak")
+logger = logging.getLogger("voxloom.espeak")
 
 _lock = threading.RLock()
 _phone_cache: Dict[Tuple[str, str], Tuple[str, ...]] = {}

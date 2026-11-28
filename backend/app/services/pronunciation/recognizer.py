@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import onnxruntime as ort
 
-logger = logging.getLogger("speakly.pronunciation.recognizer")
+logger = logging.getLogger("voxloom.pronunciation.recognizer")
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "models" / "pronunciation"
 DEFAULT_MODEL_CANDIDATES = (

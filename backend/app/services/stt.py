@@ -5,7 +5,7 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("speakly.stt")
+logger = logging.getLogger("voxloom.stt")
 
 # Setup Windows CUDA DLL search directories if running on Windows
 def setup_cuda_dll_paths() -> None:

@@ -14,7 +14,7 @@ from .memory import PronunciationMemory
 from .phonemes import canonicalize_phone
 from .recognizer import PhonemeRecognizer
 
-logger = logging.getLogger("speakly.pronunciation")
+logger = logging.getLogger("voxloom.pronunciation")
 
 WORD_PATTERN = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
 MAX_AUDIO_SECONDS = 20.0

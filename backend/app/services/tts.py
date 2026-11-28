@@ -7,7 +7,7 @@ import soundfile as sf
 
 from app.services.espeak import setup_espeak_windows
 
-logger = logging.getLogger("speakly.tts")
+logger = logging.getLogger("voxloom.tts")
 
 setup_espeak_windows()
 

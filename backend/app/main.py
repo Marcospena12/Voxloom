@@ -14,7 +14,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Speakly Backend API", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="VoxLoom Backend API", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,4 +41,4 @@ app.include_router(campaign.router)
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "service": "speakly-backend"}
+    return {"status": "ok", "service": "voxloom-backend"}

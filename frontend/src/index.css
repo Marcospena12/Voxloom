@@ -1,38 +1,86 @@
-:root {
-  --bg: #f1f4f3;
-  --card: #ffffff;
-  --tx: #12211f;
-  --mut: #667673;
-  --ac: #0f766e;
-  --acx: #ffffff;
-  --bd: #dce3e1;
-  --me: #e3ece9;
-  --fix: #fff3c4;
-  --fixt: #5a4600;
-  --pron1: #b45309;
-  --pron2: #0f766e;
-  --good: #15803d;
-  --ok: #b45309;
-  --low: #b91c1c;
+﻿:root {
+  color-scheme: light;
+
+  /* Semantic roles */
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #eef2f0;
+  --text: #14201e;
+  --muted: #5c6b67;
+  --accent: #0d7a70;
+  --accent-hover: #0a635b;
+  --accent-soft: #dff2ee;
+  --accent-contrast: #ffffff;
+  --border: #dde5e2;
+  --border-strong: #c7d3cf;
+  --success: #167c4b;
+  --warning: #8a5a08;
+  --warning-soft: #fff4d6;
+  --danger: #b3261e;
+  --focus: #0d7a70;
+  --shadow: 0 12px 32px rgba(20, 32, 30, 0.1);
+  --shadow-sm: 0 4px 14px rgba(20, 32, 30, 0.07);
+
+  /* Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration: 180ms;
+
+  /* Backward-compatible aliases used across components */
+  --card: var(--surface);
+  --tx: var(--text);
+  --mut: var(--muted);
+  --ac: var(--accent);
+  --acx: var(--accent-contrast);
+  --bd: var(--border);
+  --me: var(--surface-2);
+  --fix: var(--warning-soft);
+  --fixt: var(--warning);
+  --pron1: #a1560b;
+  --pron2: var(--accent);
+  --good: var(--success);
+  --ok: var(--warning);
+  --low: var(--danger);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1716;
-    --card: #16221f;
-    --tx: #e8f0ee;
-    --mut: #8da29e;
-    --ac: #2dd4bf;
-    --acx: #06201c;
-    --bd: #26362f;
-    --me: #1d2e2a;
-    --fix: #3a3210;
-    --fixt: #f3dd8a;
+    color-scheme: dark;
+    --bg: #101716;
+    --surface: #17211f;
+    --surface-2: #1e2b28;
+    --text: #e9f1ef;
+    --muted: #9aada8;
+    --accent: #4fd1c5;
+    --accent-hover: #7ae7dd;
+    --accent-soft: #183734;
+    --accent-contrast: #06231f;
+    --border: #2a3a35;
+    --border-strong: #3a514b;
+    --success: #4ade80;
+    --warning: #f5c76a;
+    --warning-soft: #342b16;
+    --danger: #f87171;
+    --focus: #4fd1c5;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.3);
     --pron1: #fbbf24;
     --pron2: #5eead4;
-    --good: #4ade80;
-    --ok: #fbbf24;
-    --low: #f87171;
   }
 }
 
@@ -384,7 +432,7 @@ label {
   line-height: 1.4;
 }
 
-/* Marco 5 - Pronúncia */
+/* Marco 5 - PronÃºncia */
 .word-hint {
   position: relative;
   display: inline;

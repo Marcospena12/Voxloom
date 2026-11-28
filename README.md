@@ -1,4 +1,4 @@
-# Speakly
+# VoxLoom
 
 Tutor de inglês por voz com interface minimalista e foco em conversação fluida e natural.
 
@@ -10,7 +10,7 @@ Para detalhes do frontend, veja [`frontend/README.md`](frontend/README.md).
 
 ## Arquitetura Atual
 
-O Speakly é um monorepo local com frontend React e backend FastAPI.
+O VoxLoom é um monorepo local com frontend React e backend FastAPI.
 
 ### Frontend (`frontend/`)
 

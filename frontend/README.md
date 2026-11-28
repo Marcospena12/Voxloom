@@ -1,6 +1,6 @@
-# Speakly Frontend
+# VoxLoom Frontend
 
-Interface React do Speakly: conversa por voz hands-free, campanha de gramática, prática de pronúncia, materiais e configurações.
+Interface React do VoxLoom: conversa por voz hands-free, campanha de gramática, prática de pronúncia, materiais e configurações.
 
 ## Requisitos
 

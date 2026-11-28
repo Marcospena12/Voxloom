@@ -1,4 +1,4 @@
-# Design System — Speakly v1
+# Design System — VoxLoom v1
 
 Este documento registra o sistema visual da v1. Ele refina a identidade já existente (teal sobre neutros, foco em conversação por voz), não a substitui.
 

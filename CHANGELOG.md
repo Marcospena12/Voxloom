@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.1 — 2026-11-28
+
+Renomeação do projeto de **Speakly** para **VoxLoom** antes da publicação da primeira versão, por conflito de nome com um app já existente na internet.
+
+- Título da janela, header, logs de sessão e arquivo exportado atualizados.
+- Título do backend, health check, loggers e script de inicialização atualizados.
+- Documentação (`README.md`, `frontend/README.md`, `DESIGN.md`) atualizada.
+- Nenhuma funcionalidade alterada; testes seguem verdes.
+
 ## v1.0 — 2026-11-27
 
 Primeira versão de lançamento. Congela as funcionalidades já em funcionamento e estabelece o sistema visual da aplicação.

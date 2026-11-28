@@ -1364,3 +1364,154 @@ label {
 .hint {
   font-size: var(--text-sm);
 }
+
+/* v1 visual refinement — workspace */
+.focus-chips {
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+}
+
+.drill-card,
+.assessment-card {
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+
+.drill-text {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.word-popover {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.score-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pron-status {
+  font-size: var(--text-xs);
+}
+
+.campaign-shell {
+  gap: 20px;
+  padding: 24px;
+}
+
+.campaign-phase,
+.campaign-card {
+  border-radius: var(--radius-lg);
+}
+
+.campaign-task {
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.campaign-prompt {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+}
+
+.campaign-orb {
+  width: 88px;
+  height: 88px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border: 0;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.campaign-orb:hover:not(:disabled) {
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.campaign-orb.recording {
+  background: var(--danger);
+  color: var(--surface);
+  animation: orb-breathe 2.2s var(--ease) infinite;
+}
+
+.campaign-orb.thinking {
+  background: var(--warning);
+  color: var(--surface);
+}
+
+.campaign-progress {
+  height: 8px;
+}
+
+.campaign-stars {
+  color: var(--warning);
+}
+
+@media (max-width: 640px) {
+  header {
+    min-height: 0;
+    gap: 10px;
+    padding: 10px 16px;
+  }
+
+  nav {
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  main {
+    max-width: none;
+  }
+
+  #ctl {
+    padding: 16px 16px 0;
+  }
+
+  #chat {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .m {
+    max-width: 88%;
+    padding: 10px 14px;
+  }
+
+  #dock {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0));
+  }
+
+  #orb {
+    width: 80px;
+    height: 80px;
+  }
+
+  .pane,
+  .campaign-shell {
+    padding: 16px;
+  }
+
+  .drill-text {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #orb.listening::after,
+  .campaign-orb.recording {
+    animation: none;
+  }
+
+  #orb.listening {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+}

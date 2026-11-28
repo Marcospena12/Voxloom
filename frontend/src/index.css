@@ -1106,3 +1106,261 @@ label {
     flex-direction: column;
   }
 }
+
+/* v1 visual refinement — shell and conversation */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: padding-box;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+body {
+  font: 400 var(--text-base) / 1.55 "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  caret-color: var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  transition: border-color var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--border-strong);
+}
+
+header {
+  min-height: 64px;
+  padding: 12px 24px;
+  gap: 16px;
+}
+
+h1 {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+nav {
+  gap: 2px;
+  padding: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+nav button {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition: background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+nav button:hover {
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+}
+
+nav button.on {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+main {
+  max-width: 800px;
+}
+
+#ctl {
+  gap: 6px;
+  padding: 20px 24px 0;
+}
+
+#chat {
+  gap: 14px;
+  padding: 24px;
+}
+
+.empty {
+  max-width: 42ch;
+}
+
+.empty b {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+
+.m {
+  max-width: 78%;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+
+.m.ai {
+  border-bottom-left-radius: 6px;
+}
+
+.m.me {
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-bottom-right-radius: 6px;
+}
+
+.m.err {
+  border: 1px solid color-mix(in srgb, var(--fixt) 28%, transparent);
+  font-size: var(--text-sm);
+}
+
+.meta {
+  font-size: var(--text-xs);
+  margin-top: 6px;
+}
+
+.fix {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--fixt) 25%, transparent);
+  border-radius: 10px;
+  font-size: var(--text-sm);
+}
+
+#dock {
+  gap: 12px;
+  padding: 16px 24px calc(20px + env(safe-area-inset-bottom, 0));
+  background: var(--surface);
+}
+
+#interim {
+  font-size: var(--text-sm);
+  font-style: normal;
+}
+
+#orb {
+  width: 88px;
+  height: 88px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+#orb::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
+}
+
+#orb.listening {
+  animation: none;
+}
+
+#orb.listening::after {
+  opacity: 1;
+  animation: orb-breathe 2.2s var(--ease) infinite;
+}
+
+#orb.thinking {
+  opacity: 0.72;
+}
+
+#orb.speaking {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: none;
+}
+
+#orb.interrupted {
+  background: var(--warning);
+  color: var(--surface);
+  box-shadow: none;
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.9;
+  }
+}
+
+.btn {
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.btn.pri:hover {
+  background: var(--accent-hover);
+  opacity: 1;
+}
+
+.pane {
+  gap: 18px;
+  padding: 24px;
+}
+
+.pane h2 {
+  font-size: var(--text-lg);
+  margin: 4px 0 0;
+}
+
+label {
+  font-size: var(--text-sm);
+}
+
+.note {
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+
+.hint {
+  font-size: var(--text-sm);
+}

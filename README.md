@@ -2,6 +2,12 @@
 
 Tutor de inglês por voz com interface minimalista e foco em conversação fluida e natural.
 
+## Versão 1.0
+
+Esta é a primeira versão de lançamento: congela as funcionalidades já em funcionamento e introduz o sistema visual descrito em `DESIGN.md`. A v1 não inclui persistência de conversa após reload, pausa automática do microfone em aba oculta, migração da memória para SQLite/SRS nem configuração por variáveis de ambiente — esses itens estão listados em `CHANGELOG.md` como v1.1. O Marco 6 permanece como próximo marco funcional.
+
+Para detalhes do frontend, veja [`frontend/README.md`](frontend/README.md).
+
 ## Arquitetura Atual
 
 O Speakly é um monorepo local com frontend React e backend FastAPI.
@@ -28,6 +34,7 @@ O Speakly é um monorepo local com frontend React e backend FastAPI.
   - **Camada 2 (Fonemas):** a mesma gravação é avaliada de forma assíncrona pelo modelo acústico. Quando o resultado chega, ele substitui a Camada 1 naquelas palavras e mostra pontuação, IPA esperado/ouvido e dicas em português. Falhas são silenciosas: a Camada 1 continua funcionando.
 - **Aba Pronúncia:** frases curadas por foco (`TH`, `-ed`, `ship x sheep`, `H` inicial, `R` final, vogal epentética e geral). A professora fala via Kokoro, o aluno grava com VAD one-shot e recebe nota por palavra.
 - **Configurações:** liga/desliga o feedback, escolhe o modo (`phoneme` ou `whisper`), mostra o status do modelo e permite limpar a memória de erros.
+- **Visual v1:** tokens semânticos em `frontend/src/index.css`, orb com estados de voz, layout responsivo e modo claro/escuro documentados em `DESIGN.md`.
 
 ### Backend (`backend/`)
 
@@ -225,7 +232,7 @@ npm run lint
 npm run build
 ```
 
-Inclui `campaign.test.ts` (máquina de estados, limite de 3 tentativas, modo dica, estrelas, desbloqueio sequencial e merge da fila de revisão) e `services/campaign.test.ts` (JSON do juiz, retry e `/no_think`).
+Inclui `campaign.test.ts` (máquina de estados, limite de 3 tentativas, modo dica, estrelas, desbloqueio sequencial e merge da fila de revisão), `services/campaign.test.ts` (JSON do juiz, retry e `/no_think`) e `components/PracticeTab.test.tsx` (histórico completo no terceiro turno de voz, configurações atualizadas e truncagem por barge-in).
 
 ### Checklist manual da Campanha
 
@@ -247,6 +254,7 @@ Inclui `campaign.test.ts` (máquina de estados, limite de 3 tentativas, modo dic
 - O lv-60 é mais preciso que o xlsr-53 para `worked` e `car`, mas exige a exportação local opcional.
 - A memória atual é JSON local; o Marco 6 migra para SQLite/SRS.
 - O progresso da Campanha fica em `localStorage`; a fila de revisão ainda não tem tela nem agendamento SRS.
+- Na v1, trocar de aba desmonta a tela ativa: conversa, tarefa da Campanha e drill em andamento não sobrevivem ao reload. A captura de microfone para quando a aba é desmontada, mas não há uma opção para continuar ouvindo em segundo plano.
 
 ---
 
